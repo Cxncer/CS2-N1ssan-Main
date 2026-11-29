@@ -1178,7 +1178,7 @@ Solid Safe House remains the preserved development baseline.
 
 ## Release History
 
-- **Beta.Build.v1.0.1** - 2026-11-26 | archive `n1ssan-Beta.Build.v1.0.1-win64.zip` | main `0383bdb170f3` dll `8880e58a2d06` injector `4d8b0015263e` launcher `568ede3c0902` bridge `a47358693d79`
+- **Beta.Build.v1.0.1** - 2026-11-27 | archive `n1ssan-Beta.Build.v1.0.1-win64.zip` | main `7b2fed6e28ad` dll `ac40096d3862` injector `4d8b0015263e` launcher `568ede3c0902` bridge `feeee3164e98`
 - **Beta.Build.v1.0.2** - 2026-11-15 | archive `n1ssan-Beta.Build.v1.0.2-win64.zip` | main `54f1779989f7` dll `2e70165f8de1` injector `eb884d1d9271` launcher `95b4050a7204` bridge `ce65fd9993b7`
 - **Beta.Build.v1.0.3** - 2026-11-14 | archive `n1ssan-Beta.Build.v1.0.3-win64.zip` | main `54f1779989f7` dll `2e70165f8de1` injector `eb884d1d9271` launcher `95b4050a7204` bridge `ce65fd9993b7`
 - **Beta.Build.v1.0.0** - 2026-11-13 | archive `n1ssan-Beta.Build.v1.0.0-win64.zip` | main `0689d2fd4f6d` dll `2e70165f8de1` injector `eb884d1d9271` launcher `95b4050a7204` bridge `ce65fd9993b7`
@@ -2229,3 +2229,391 @@ watch a peer - their gun and knife should be theirs, not the defaults.
 - Correction to the v7.19 entry: the peer-glove change it describes is the crash, not a mesh refresh. The overlap can be back; a per-pawn mesh rebuild that is not a skeleton rename is what would replace it.
 - Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `76501ca7eed3bb30d71df557fabe728b`, build stamp `Debug.v7.20`) once CS2 was closed; the previous deploy copy is kept as `x64/Release/n1ssan-dll-v7.18.bak.dll` and symbols as `x64/Release/pdb/n1ssan-dll-v7.20.pdb`.
 - Not verified: in game - this host cannot run CS2. What to look for: a full round start and a death with peers online, no crash, and `[online] ... gloves def=<def> painted` still in `x64/Release/n1ssanlogs.md`.
+
+### v7.21 - patches: the right definition, and nothing clearing the kit
+
+- **A patch is a sticker's twin, not its own definition.** CS2 has ONE patch tool, `#CSGO_Tool_Patch` (4609), and names which patch in `"sticker slot 0 id"` - the same attribute a sticker uses (Lootline's `NewItem.stickerKit`: "stickers / patches / graffiti"). ByMykel's `def_index` for a patch is that patch kit id, not an item definition: 4551 is `patch_boss` in the sticker-kit table, and as a definition 4551 is a coin. The Bridge now projects `definitionIndex: 4609` plus `stickerKit: <kit>`, and keeps a collectible's own definition (a pin, coin, medal or trophy really is one definition), resolving both from the canonical instance id when its catalogue has no row - which it never has for these families.
+- **The empty grey "Patch" card was ours, in the retain pass.** A retained item's sticker slots were synced against the projection's (empty) attachment set, so a patch that had arrived with its kit had the kit written straight back out on the next Apply. `ToolCarriesProjection` now covers 4609, and a patch whose sticker slot 0 already carries its kit is skipped before the attachment sync; one that does not is re-created once with the kit from the start, like a sticker.
+- `LogAttachmentIdentity` also runs for 4609, so the create line reports `requested kit=<n> readable=<0/1> saw kit=<n>` - the next blank card can be told apart from a missing write without a debugger.
+- Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `155bd7ecb6e25c0b2e0d5c18095ed2a7`, build stamp `Debug.v7.21`); symbols at `x64/Release/pdb/n1ssan-dll-v7.21.pdb`. Web: `tsc -b` clean, `bridge/armory-inventory.test.ts` 12/12, `npm run build` and `npm run build:bridge` exit 0.
+- Not verified: in game. What to look for: the patch card shows its own art and name; `[socache] item def=4609 requested kit=4551 readable=1 saw kit=4551` on creation; no `attachments synced ... stickers=0` on a patch.
+
+### v7.22 - applying a patch to an agent
+
+- **The patch popup is CS2's, but the answer has to be ours.** `InventoryAPI.UseTool(patch, agent)` was forwarded to the game, which waits for a Game Coordinator reply that never comes for an Armory item: the popup spun for ever and the agent got nothing. The hook now takes a patch tool (`#CSGO_Tool_Patch`, 4609, its patch kit in `stickerKit`) exactly as it takes a sticker: it writes the patch into one of the agent's three sticker slots ("sticker slot N id", `items_game` max_num_patches = 3), removes the consumed patch item, and dispatches `patch_apply` (1090) so the popup closes.
+- A patch has no 3D placement, so the slot is the first free one (0-2). Lootline reads the popup's own slot through a signature this tree does not carry; the fallback is what Lootline itself uses when its read misses.
+- **The patch now survives Apply.** The agent's slots are recorded as a native observation and the Bridge merges them into the agent's instance (`attachments.stickers`), so the projection re-writes them instead of clearing them on the next retain pass. The detection record carries `consumedToolKind: "patch"`, so the Bridge consumes a `patch` instance - before this it only knew `sticker` and `charm`, and the used patch came back on the next Apply.
+- Requires the rebuilt Bridge bundle (`runtime/bridge/server.js`): the merge refuses a kind it does not know.
+- Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `41cd1650ab95a27f00ff1ef88c146692`, build stamp `Debug.v7.22`); symbols at `x64/Release/pdb/n1ssan-dll-v7.22.pdb`. Web: `tsc -b` clean, `bridge/attachments-sync.test.ts` 11/11, `npm run build` and `npm run build:bridge` exit 0.
+- Not verified: in game. What to look for: "Apply Patch" finishes instead of spinning, the patch shows on the agent, `[use-tool] patch <kit> applied to <agent> in slot N ... popup told`, `[attach] immediate native observation ... source=<patch instance>`, and the patch gone from the inventory after Apply.
+
+### v7.23 - cases and keys, opened by CS2 itself
+
+- **The Armory no longer opens containers.** The "Open container" dialog and `container-open.ts` are gone. A case and a key are now ordinary Armory items: `src/armory/containers.ts` adds every container and key ByMykel names (210 cases and souvenir packages with a resolvable pool, 39 keys) to the Add-item catalogue as Cases / Keys, and the projection writes them into CS2's inventory as plain items of their own definitions.
+- **The Unlock button is answered locally.** CS2 calls `InventoryAPI.UseTool(key, case)` when the player presses Unlock, and waits for a Game Coordinator answer that never comes for an item Valve does not know - the same spinning-popup failure the patch had. `native_apply.cpp` now recognises the case, waits 700 ms (a real answer's timing, so the reel is already spinning), then rolls from the container's own drop table, creates the drop as a found-in-crate NEW item, spends the case and the key, and dispatches `crate_unlock` (1007) so the popup shows the result.
+- **The drop tables travel to the game.** `scripts/build-container-catalogue.mjs` generates `src/armory/container-catalogue.json` from ByMykel's crates/keys feeds plus the project's own finish index: weapon definition, paint kit, grade, float range and StatTrak eligibility per drop. The Bridge writes it as a line-oriented `armory-containers.txt` next to `armory-inventory.json` (the native side has no JSON parser) and `inventory/containers.cpp` rolls from it with Valve's tier odds (79.92 / 15.98 / 3.20 / 0.64 %, 0.26 % rare special), a float inside the finish's range, a 1-1000 seed, StatTrak about one time in ten and never on a Souvenir.
+- **The Armory keeps the drop.** The open is reported through the detection file the Bridge already polls (`kind: "container_open"`), and `attachments-sync.ts` spends the case and the key and adds the drop as an instance. The runtime gives the item the id the projection will compute for that instance (`ArmoryInventory::ProjectedItemId`), so the next Apply keeps it instead of removing it and creating it again under another id.
+- Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `105272a52a14d729c0dc55c36c927b14`, build stamp `Debug.v7.23`); symbols at `x64/Release/pdb/n1ssan-dll-v7.23.pdb`. Web: `tsc -b` clean, 25 tests pass (two new: case/key projection, container-open merge), `npm run build` and `npm run build:bridge` exit 0, Bridge restarted (210 containers written).
+- Not verified: in game. What to look for: `[containers] 210 containers, ... drops read`, `[use-tool] case <id> (<name>): opening locally with key <id>`, then `[use-tool] case <n> ... opened with key ... -> drop <id>, case used up, key used up, popup told`, and the drop in the inventory with its reveal.
+- Still open: the reveal's fallback (Lootline writes `Data().itemFromContainer` into the popup with a panorama script, and cancels the rental bar's six-second timer). The notification alone is the primary path here; if the popup ends with "unable to retrieve your item", that script is the next piece. Sticker capsules, patch packs, graffiti boxes and pin capsules are not in the case list yet (their drops are not weapon finishes).
+
+### v7.24 - the injection crash: a data race in the attachment table
+
+- **What the dumps showed.** Every session after `Beta.Build.v1.0.1.Debug.v7.22` that died at the first injection (22:53 to 00:30 on 27-28 Nov) has the same first chance: `n1ssan-dll.dll+0x1D375`, a read of `0000001900000048`, stack `n1ssan-dll.dll+0x89820`. Symbolized against `pdb/n1ssan-dll-v7.22.pdb` that is `attachments.cpp:597`, inside `Attachments::Initialize()`.
+- **The race.** `Initialize()` built the sticker/patch/charm name table (`g_names`) from one thread while `NameOk()` read the same map from the frame-stage thread, and both `g_ready` / `g_attempted` were plain `bool`. A half-built `unordered_map` read from another thread is exactly the `0x1900000048` garbage pointer in the dump. `g_namesMutex` (`std::recursive_mutex`) is now held across `Initialize()` and `NameOk()`, and both flags are `std::atomic<bool>`.
+- Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `daa22fb2a3ad635865a4cf80b4ae838d`, build stamp `Debug.v7.24`); symbols at `x64/Release/pdb/n1ssan-dll-v7.24.pdb`.
+- Not fixed here: the round-start crash (`[apply-eager] respawn` then `panorama.dll+0x8D618`) - v7.25.
+
+### v7.25 - the crashes the cross-check against Lootline found
+
+Full comparison of our injection, hook install, apply pass and item writes against Lootline's `hooks.cpp`, `game_inventory.cpp` and `unboxer.cpp`. Four differences could crash the game; all four are fixed here.
+
+- **First injection: CS2's own Steam networking was reconfigured mid-connect.** The 20:17 session with v7.24 died in `networksystem.dll+0x4C5B4` (read of null+`0x368`, called from `steamnetworkingsockets.dll+0xAE2AD`) about four seconds after the Armory applied. `Online::Tick` calls `SetRelayOnly(true)` as soon as it turns on, and that writes `CONFIG_ICE_ENABLE` into **CS2's** copy of Steam's networking - a global setting on every socket that library holds, the Game Coordinator connection included - while the client is still opening that connection. The relay setting is now applied on the first packet that actually goes to a peer (`SendTo`), which never happens before a match.
+- **First injection: 190 items were created inside `FrameStageNotify`.** Lootline keeps `FrameStageNotify` for entity writes and runs every inventory job in `Unboxer::GameTick()` on panorama's `CUIEngine::RunFrame` (`hooks.cpp:656-664`). Ours adopted the Armory's whole projection (`ArmoryInventory::AdoptPending`, 190 `CreateItem`s and their `SO_CREATED` notifications, plus equipment, attachment reads and tools) from inside the client's net-update callback - the 20:17 session swallowed 464-583 ms frames there and died seconds later. All of it now runs in `ArmoryMainThreadTick()` from the RunFrame hook, with Lootline's fallback (`!TryInstallUiRunFrame()`, `hooks.cpp:808`) keeping it alive from the frame-stage hook until panorama is hooked.
+- **Phase 7 out of the net-update callback too.** `Online::Tick` re-entered `steamnetworkingsockets` from `FrameStageNotify`; it now runs in `OnlineMainThreadTick()` on panorama's frame, with the same fallback.
+- **Round start: the sweep ran on the spawn frame.** Lootline's `WatchSpawn` (`unboxer.cpp:6205`) only records the spawn and schedules its reapply for `g_spawnReapplyMs[] = { 600 }` ms later (`unboxer.cpp:6132`); the writes come from the ordinary pass. Ours set the eager window on the respawn frame, so the full sweep landed on CS2 tearing the previous round's weapons down - which is where every `[apply-eager] respawn` session died in `panorama.dll`. A respawn, a new pawn and joining a match now schedule the sweep 600 ms after the spawn (`SPAWN_REAPPLY_DELAY_MS`), and the death path drops the pending sweep.
+- **Readiness gate.** `LootSOCache::InventoryReady()` (Lootline `GameInv::InventoryReady`, `game_inventory.cpp:1169`): the main-thread tick returns until the shared object cache exposes an economy item type cache, so nothing is created or read before that.
+- Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `1d0d92460ad7f77519a4fa9b99846597`, build stamp `Debug.v7.25`); symbols at `x64/Release/pdb/n1ssan-dll-v7.25.pdb`.
+- Not verified: in game (no CS2 on this machine). What to look for: the pill comes up and the game stays up; `[online] on (Phase 7: ...)` with no `relay only` line before a match; `[armory-inventory] staged 190 items` followed by `preparing replacement set` / `replacement committed` **not** inside a 400+ ms frame; a respawn logs `[apply-eager] respawn: full sweep scheduled 600 ms after the spawn`, then `[apply-eager] spawn reapply: full sweep for the new round`, and the round continues.
+- Still open: the four crash sites were the ones with evidence behind them. If the game still dies at the first injection, the next dump to read is the one written to `x64/Release/n1ssan-crash-*.dmp` (or `C:\Program Files (x86)\Steam\dumps`), symbolized with `tools/sym.py` against `pdb/n1ssan-dll-v7.25.pdb`.
+
+### v7.26 - the first pass is held until the client has settled
+
+- **What the 20:46 dump says.** v7.25 still died, in exactly the same place as v7.24: `networksystem.dll+0x4C5B4`, a read of null+`0x368`, `rbx=0x6D` in both. Walking the dump (`tools/dump-stack.py`) shows 103 threads; the faulting one is the client's own frame thread (`engine2.dll+0xCE9B4` -> `networksystem.dll+0xFE12E` -> `networksystem.dll+0x4C5B4`) - CS2's per-frame network update, not a Steam worker thread and not our DLL. The defect is inside CS2's side, and what it is null in is the object that update owns.
+- **What was happening at that moment.** The log's last lines are the first adoption handing the inventory 190 items (`replacement committed: desired=190 created=59 retained=131`) and the first `[native-equipment] restored ...` calls. tools.cpp already records the same failure for the v7.13 sessions: SO_UPDATED writes into live item views, then a networksystem fault on the network thread right after. So the inventory traffic is the only plausible trigger (Dominate, which creates no items, does not crash).
+- **The change.** The Armory's inventory work no longer starts when the mode is selected. `ARMORY_SETTLE_AFTER_INJECTION_MS` (20 s, measured from the first frame-stage call) must pass with the client idle in the menus before `ArmoryMainThreadTick` may adopt, restore equipment, sync attachments or run the tools pass. Items still arrive; they arrive after CS2 has finished bringing its own session up instead of through it.
+- Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `4dc030ca918c6c17dacee2ae82c6f7d1`, build stamp `Debug.v7.26`); symbols at `x64/Release/pdb/n1ssan-dll-v7.26.pdb`.
+- Not verified: in game. What to look for: `[armory] first frame-stage call: inventory work held for 20000 ms`, then 20 s later `[armory-inventory] client settled 20000 ms after injection: the inventory pass may run`, and only then `preparing replacement set` / `replacement committed`. If the game survives that, the inventory traffic is confirmed as the trigger and the next step is to spread it (a slice of items per pass) rather than hold it. If it still dies before the settle line, nothing of ours had touched the inventory yet, and the crash is in CS2's network update itself - a different investigation.
+- Also landed: `tools/dump-stack.py` (every thread of a dump, with its stack), which is what identified the frame thread here.
+
+### v7.27 - the five inventory reports: stable ids, real positions, the music-kit slot, the respawn rebuild, stacked tools
+
+Five separate reports, five separate causes. Nothing committed.
+
+- **StatTrak kills made the skin come back as a brand-new item.** An item's projected id is a hash of the instance and its shape, and the hash carried `statTrak` - the saved kill count. Every kill the Bridge persisted moved the id, so the next adoption removed the item and created it again under an id the delivered record had never seen: CS2 showed it as new (NEW badge, at the top of the grid). The kill count is no longer part of the identity (`ShapeHash(item, false)`); `PriorIdFor()` still reproduces the id the old hash gave, so an item CS2 already holds is not marked NEW again while the change lands, and a delivered record written before that (`"version": 2` marker absent) is treated as "everything in this profile is already delivered" for one adopt, then rewritten with the marker.
+- **The items sat at the bottom of CS2's inventory.** `LootSOCache::NextPosition()` was a counter seeded at 1000. CS2 orders the grid by the item's inventory position, highest first, and Valve's own numbering runs far above 1000 - so every Armory item was created below every real one. It is now Lootline's rule (`game_inventory.cpp:1558`): the highest slot the player's Valve items carry, plus one. Items are also created oldest-first (`createdAtMs`) so the newest Armory item takes the highest position and lands on top of the group.
+- **A music kit did not survive with the loadout.** A music kit is equipped in CS2's team-less `musickit` slot ("noteam", Lootline `unboxer.cpp:5364`), not in a weapon slot, and the native equipment map skipped definition 1314 entirely - so nothing was captured and nothing was restored. `Capture()` now reads that slot (`LoadoutApi::EquippedItemId("noteam", "musickit")`), assignments accept and restore `noteam`, and `SavedInstanceForSlot` resolves it.
+- **A skin only showed after re-buying the gun.** A respawn keeps the same pawn entity, but CS2 rebuilds the round's models and the viewmodel. The material cache still answered "built" for the same weapon/view pair, so the 600 ms spawn sweep wrote nothing and CS2's own material stayed on the gun until a new weapon entity was bought. The spawn reapply now drops the model cache (`InvalidateWeaponModelCache()`) before the sweep, so every material is rebuilt against the models that exist now.
+- **A used sticker came back after being applied.** The Armory projects a stack as one item per unit (`instance#N`). Using a unit detaches that unit's object and the Bridge lowers the stack's count, so the projection becomes units 1..N-1 - but the unit that stopped existing was the last one, which stayed in the cache, while the unit the player used was created again by the next projection. `ArmoryInventory::RetireConsumedStackUnit()` now detaches the highest unit alongside the used one, so a stack of N really ends up with N-1 items.
+- Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `06a008a8eb84f1bcf9df86f6f45ba169`, build stamp `Debug.v7.27`); symbols at `x64/Release/pdb/n1ssan-dll-v7.27.pdb`.
+- Not verified: in game (no CS2 on this machine). What to look for: `[armory-inventory] delivered record predates the stable-id fix` once, then no NEW badges after a match; Armory items near the top of the grid; `[native-equipment] saved N native assignments` including the music kit, and the kit still equipped after a restart; `[apply-eager] spawn reapply: full sweep for the new round (model cache dropped)` followed by `[apply-cache] rebuilding weapon=...` for the held gun; and, after a sticker from a stack is applied, `[use-tool] stack unit ... used: the last unit ... was retired` with the stack shrinking by exactly one.
+
+### v7.28 - scraping stickers, the case reveal's pickup method, and items that had no position
+
+Three reports, three causes. Nothing committed.
+
+- **Sticker removal spun for ever.** CS2's scrape and its "take the sticker off" do not go through `UseTool`: they call `InventoryAPI.WearItemSticker(itemId, slot, wear)` (Lootline `hooks.cpp:263`), which this runtime never hooked, so the request went to a Game Coordinator that has never heard of the item and no answer ever came back. The native is now hooked the same way (`native_apply.cpp`, resolved by its registered name) and answered locally: the slot is cleared (wear above 100, or a patch, which CS2 sends as 0) or its wear is raised (`max` of what it had and the popup's value), the item is told to the inventory, `RecordApplied` hands it to the Bridge so the next projection does not put the old wear back, and the popup gets `sticker_remove` (1053) / `patch_remove` (1089) when the sticker actually came off - a plain scrape is CS2's own wear change and redraws itself, like Lootline's job (`unboxer.cpp:2516-2526`). A request whose slot neither the projection nor the live item fills is still forwarded.
+- **"Unable to retrieve item" after opening a case.** The drop was created NEW with `PICKUP_PURCHASED` (4). CS2's weapon-case popup keeps a six-second timer that ends the reveal with that error unless an inventory update brings a new unacknowledged item whose pickup method is **found in crate** (5) - what the Game Coordinator sends for a real opening (Lootline `unboxer.cpp:383`). `NewItem::asNew` is now `NewItem::pickup`, the Armory's own additions keep 4, and a crate drop is created with 5, so the timer is cancelled and the reel lands on the item. The `crate_unlock` notification alone was never enough.
+- **A souvenir package did not open at all.** `UseTool(case, "")` - the form CS2 uses for a package opened without a key (Lootline `unboxer.cpp:6731`) - was rejected before the container branch was reached, so it went to Valve and came back as a refusal. A request with no target id is now read as `UseTool(item, item)`, which is what the container branch already handles.
+- **Armory items still sat at the bottom with "Newest" selected.** Two reasons, both in the position field. `LootSOCache::NextPosition()` skipped the Armory's own ids (Lootline's filter, written for its 0x7 ids), so every Armory item was given the *same* slot and CS2's ordering tie-break put the group below Valve's items. And an item that is NEW carries the new-item bit *in place of* a position, so every item the player never acknowledged through CS2's own new-item popup stayed at the pickup value (4) for ever. Every item with a position now counts when the next slot is picked, and `AcknowledgeSettledNew()` (panorama frame, 3 s grace) gives each settled NEW item its real position, oldest first - the newest Armory item lands on top.
+- Build: Release x64 clean. **Installed** into `x64/Release/n1ssan-dll.dll` (md5 `69597310221ba63000658bba179c5550`, build stamp `Debug.v7.28`); symbols at `x64/Release/pdb/n1ssan-dll-v7.28.pdb`.
+- Not verified: in game (no CS2 on this machine). What to look for: `[use-tool] sticker wear hook: ok`; scraping a sticker logs `[use-tool] sticker slot N of ...: scraping (wear ...) - answered locally` and the popup closes (a take-off logs `taken off ... popup told`); opening a case logs `popup notification sent (type 1007 "crate_unlock" ...)` and the reel ends on the item instead of "unable to retrieve item"; a souvenir package logs `[use-tool] case ... opening locally with key 0`; and `[socache] N new Armory item(s) acknowledged: they take a real inventory position` once after the inventory loads, after which the Armory's items sort by age under "Newest".
+
+### v7.29 - the runtime can now be proven, bisected and refused
+
+The release list's top three plus CI. Nothing committed.
+
+- **An in-game self-test.** `[selftest]` (`src/diagnostics/selftest.cpp`): a file dropped next to the status records (`tools\run-selftest.ps1` writes it: `status\selftest.request`) makes the Armory main thread create an AK-47 with a paint kit, a sticker and a Storage Unit, read the definition and the sticker kit back out of the cache, write the unit's "items count" and date, and remove all three - one `[selftest] PASS|FAIL <step>` line per step plus `RESULT PASS n/n` in `status\selftest.result`. The request file is deleted before the pass runs, so a crashing test cannot loop. This is the difference between "the DLL loaded" and "the pipeline works in this client".
+- **One-click crash pack.** `tools\crash-pack.ps1` zips the last 200 log lines, the session and crash reports, the dump reference, the newest status records and the self-test result into `n1ssan-crashpack-<utc>.zip` next to the log. No more "paste your n1ssanlogs.md and hope".
+- **Per-subsystem kill switches and the automatic safe mode.** `src/config/feature_flags.cpp` reads `configs\n1ssan-modules.json` (`inventory`, `online`, `gloves`, `agents`, `skins`, `spray`, `safeMode`); absent keys stay on, so a missing file can never empty an inventory. When the previous session left its `n1ssanlogs.open` marker behind, safe mode switches all six off for that session and says so, unless the file explicitly says `"safeMode": false`. Gates: the armory work gate (`frame_stage.cpp`), `OnlineMainThreadTick`, the apply pass, and the glove/agent assignments in `NativeEquipment::Restore`.
+- **Signature preflight.** `LogSignatureHealth()` now splits required from optional signatures and returns the first missing required one. `InjectThread` refuses to install a single hook when one is missing: `[preflight] <name> did not resolve` plus a status record `FAILED|reason=signature=<name>|code=E_SIGNATURES_STALE`, which the Bridge's failure map now explains. The glove/agent/knife signatures stay optional, since those subsystems already degrade on their own.
+- **CI.** `.github/workflows/ci.yml` in the DLL (MSBuild Release x64, artifact upload) and in the bridge (`npm test`, 124 tests, plus `scripts/verify-schema.mjs`). The schema check is the useful half: it fails when a container drop names a definition the schema does not have, or a paint kit that definition does not accept - the silent "items vanished" class. Green today (2059 definitions, 210 containers).
+- Build: Release x64 clean. **Not installed**: `cs2.exe` (PID 14384) still had the v7.28 DLL loaded, so the linker could not replace it and the build went to `x64\Release-pending\n1ssan-dll.dll` (md5 `bd39789d66bf7436b4df1aa15fa12d05`, build stamp `Debug.v7.29`); symbols at `x64\Release\pdb\n1ssan-dll-v7.29.pdb`. `tools\install-pending.ps1` copies it over once the game is closed.
+- Not verified: in game. The self-test and the safe mode are the two things to check first.
+- Not done from the list, on purpose: per-spawn shuffle (4), online hardening/roster (5), cached catalogue snapshot (6, its CI half is in), durability/migration runner (7, the store already writes atomically with a `.bak`), frame-time budgets (8), dropped-gun revert (9), launcher update/repair/export UI (11), catalogue virtualization (12). Each is a change of its own; none is blocked by this one.
+
+### v7.30 - what the v7.28 report actually showed
+
+The v7.28 log answered all three reports; two were not what they looked like.
+
+- **Souvenir packages: the tool id is the word "undefined".** The log line is `hook-entry #18 toolArg("undefined") targetArg("10383649482510358701") decision=forwarded to CS2` - the package was never recognised as ours, so CS2 asked the Game Coordinator and the GC answered with the Steam connection error in the screenshot. `QueueUseTool` parsed the tool with `_strtoui64`, got 0, and bailed out before any container test. Now a tool id that is not a number takes the subject as the tool (`UseTool("undefined", case)` -> `UseTool(case, case)`), so the package reaches the container branch. A Valve id in the same shape still falls through untouched.
+- **Charm detachment: the pack came back.** `[tools] charm detachments: pack ... used - 3 now (item used up, popup told)` then, on the next projection, `[tools] used pack ... removed again after the Apply` - for ever. The runtime removed the object and told CS2, but the Armory profile still owned the pack, so the projection re-created it seconds after the popup watched it go; the popup waits for an item that never stays gone. New `Attachments::RecordToolConsumed` writes a `tool_consumed` record into the detection file and the Bridge now takes one unit off that instance (`consumeProjectedUnit`, unit suffixes `baseId#N` resolved against the stack's quantity). Test: "a spent tool leaves the profile so CS2 cannot see it come back" (bridge 125/125).
+- **Ordering: the v7.28 fix was never reached.** `[socache]` has no acknowledgement line and every Armory item still carried the new bit - one shared slot (`0x40000004`), which is exactly the tie CS2 breaks with its own type order; that is why the grid read weapons, agents, gloves, music kit, stickers, cases, charms instead of newest-first. Two changes: a projected item is now created with `pickup = 0`, so it always takes a real slot from `NextPosition()`, and `NextPosition()` no longer ignores slots at or above `0x10000000` - that ceiling skipped precisely the Valve items whose numbering runs high, which is what left the Armory underneath them. `[positions] next slot N (highest in the cache M)` now prints both numbers, so the next report is a number rather than a screenshot.
+- Build: Release x64 clean, md5 `c71000e66859175c3348850d36d500e3`, stamp `Debug.v7.30`; symbols archived as `x64/Release/pdb/n1ssan-dll-v7.30.pdb`. Written to `x64/Release-pending/` because `cs2.exe` (PID 14384) still holds the installed DLL - run `tools/install-pending.ps1` after closing the game.
+- Not verified: in game. Watch `[positions]`, then the souvenir package, then a Charm Detachment Pack.
+
+### v7.31 - the v7.30 build was never in the game, and the numbers
+
+Nothing here was tested by the v7.28/v7.30 reports, because the installed DLL was
+still v7.28 (`x64/Release/n1ssan-dll.dll`, md5 `6959...`): the game kept its
+handle on the file, both later builds went to `Release-pending`, and the
+screenshots carry `Debug.v7.28`. Both reports were re-tests of the old build.
+
+- **Souvenir packages, with the actual data.** The active profile does own two -
+  `crate-4660` (Berlin 2019 Inferno) and `crate-5221` (Budapest 2025 Overpass) -
+  and both are in `armory-containers.txt` with `souvenir 1` and a full pool
+  (210 containers, 150 souvenir packages). So the drop table was never the
+  problem: the single attempt in the session is `hook-entry #18
+  toolArg("undefined") targetArg("10383649482510358701") decision=forwarded to
+  CS2`, and that is what reached the Game Coordinator and came back as the Steam
+  connection error. v7.30's `undefined` handling is the fix; v7.31 adds a named
+  failure (`item ... def=... is an Armory item with no container table`) so an
+  Armory item can never again look like a case to Valve.
+- **Ordering, and why the tie theory was incomplete.** The session log has
+  `[socache] 1 new Armory item(s) acknowledged`, so 199 of the 200 items already
+  carried real slots - they were numbered 1..200 by `NextPosition()`, distinct
+  and in creation order - and the group still sat under the default loadout.
+  That means the game's own default items (agents, gloves, music kit, default
+  pistol) carry positions above 200: "highest in the cache + 1" cannot lift the
+  Armory over items the same walk never sees. `NextPosition()` now numbers from
+  a base of 1,000,000 (inside the 30-bit position mask, above any slot the game
+  hands out) and still climbs with the cache, so each item keeps its own slot
+  and keeps creation order.
+- **The numbers are now in the log.** `[positions] N item(s) in the cache, M
+  with a slot, slots A..B` once per session plus the eight highest slots with
+  their definitions and ids (`[positions] highest #1: slot ... def=... id=...`),
+  and `[positions] next slot N (highest in the cache M)` per burst. The default
+  loadout's numbering is in that list, so the next ordering report is a fact and
+  not an inference.
+- **A crash the log was hiding:** `[fault] first-chance 0xC0000005 at
+  n1ssan-dll.dll+0x203F5 during idle`, `read of 0000000000800030`, raised right
+  after `[armory-inventory] preparing replacement set: 200 items`; the projection
+  recovered and finished. Not fixed - v7.28's addresses are gone, so this needs
+  the next session to reproduce against the archived v7.31 PDB.
+- Build: Release x64 clean, installed in place now that the game is closed -
+  md5 `501a980e274cdd1620981ed1b4b49fe1`, stamp `Debug.v7.31`, symbols at
+  `x64/Release/pdb/n1ssan-dll-v7.31.pdb`, `Release-pending` removed.
+- Not verified: in game.
+
+## v7.32 - the v7.31 ordering diagnostics, cut down
+
+Fresh review of what v7.31 added. Behaviour is unchanged; the instrumentation is
+smaller and the log is quieter.
+
+- **One cache walk, not two.** v7.31 had `LogPositionDump`/`PositionDumpVisitor`
+  as a separate full traversal of the type cache, called from `NextPosition()`
+  right before `NextPositionVisitor` walked the same cache again. The report now
+  rides on the walk that produces the number: `NextPositionContext` carries the
+  totals, the low/high slot and the eight highest rows, and
+  `LogPositionReport` prints them from that one traversal.
+- **`[positions] next slot N (highest in the cache M)` removed.** It was
+  emitted per burst (1500 ms throttle) and said nothing the once-per-session
+  report does not: the value is `max(highest + 1, 1000001)` by construction, and
+  the report already prints `highest`.
+- **`ARMORY_POSITION_BASE` kept**, expression reduced to
+  `max(afterHighest, BASE + 1)` - the constant is not speculative, it is the
+  seed that only matters while nothing in the cache is that high; once one
+  Armory item exists the rule is "highest + 1" again.
+- **`[use-tool]` line reworded.** The no-container-table log said "not opened
+  here" while the code then falls through and forwards to CS2; it now says so
+  (`has no container table - forwarding to CS2`), which is the path that
+  produces the Steam connection error.
+- Build: Release x64 clean, written straight to `x64/Release` (game closed) -
+  md5 `b7b2d0a2fd91a516acb17cc9e2bf1068`, stamp `Debug.v7.32`, symbols at
+  `x64/Release/pdb/n1ssan-dll-v7.32.pdb`.
+- Not verified: in game.
+
+## v7.33 - why the Armory sorted last: the id, not the position
+
+The v7.32 session finally contains the numbers, and they kill the position
+theory for good.
+
+- **The dump.** `[positions] 264 item(s) in the cache, 264 with a slot, slots
+  1..285`, highest `slot 285 def=5176 id=0000000C56B7F378`. Valve's own items top
+  out at 285. The 205 projected Armory items were created afterwards with
+  `NextPosition()` = `max(highest + 1, 1000001)`, i.e. 1,000,001 and up - higher
+  than every Valve item by four orders of magnitude - and the group *still* sat
+  at the bottom under "Newest". A sort keyed on `inventory` cannot produce that,
+  so `inventory` is not the key.
+- **The key is the item id, and it is compared signed.** `[armory-inventory]`
+  already documented CS2 ordering the inventory by item id ("newest first, which
+  is why every Valve item's id grows over time"). Valve's ids in this profile are
+  0x09CF1BD7D8 .. 0x0C56B7F378 - small positive int64 values. `StableIdFor` ORed
+  in `0x9000000000000000`, which sets **bit 63**: as a signed 64-bit value every
+  Armory id is *negative* (0x901A225B789CC5EE = -8063094406592543250), so the
+  whole group compares below every Valve item and lands last no matter what
+  position it carries. Lootline's `ID_BASE` is `0x7000000000000000` - same idea,
+  bit 63 clear - which is why its items sit on top.
+- **Fixed:** `LootSOCache::ARMORY_ID_BASE = 0x7000000000000000`, used by
+  `StableIdFor`, `PriorIdFor` and `LegacyIdFor`. Ids stay stable and unique, are
+  still ~8.08e18 (far above any Valve id), and now sort as positive values with
+  the creation millisecond in bits 12..55, so the newest Armory item comes first.
+- **Migration, so the base change costs nothing:** `armory-new-items.json` is
+  rewritten from the old 0x9 base to 0x7 on load (bits 0..59 are the same
+  payload), so no item re-arrives with a NEW badge; and the replacement pass and
+  `AcknowledgeSettledNew` now enumerate *both* bases, so objects an older build
+  left in the cache are replaced instead of duplicated. Nothing outside the DLL
+  names the base (checked the Bridge).
+- Build: Release x64 clean, written to `x64/Release` - md5
+  `711e124ad06402de9fb332d1113cb223`, stamp `Debug.v7.33`, symbols at
+  `x64/Release/pdb/n1ssan-dll-v7.33.pdb`.
+- Not verified: in game.
+
+### Known open: the reveal screen is black
+
+Souvenir packages open correctly now (`[use-tool] case 5221 ... opened with key
+0000000000000000: def 19 paint 133 ... Souvenir -> drop 9000000AE6C39189, case
+used up, key used up, popup told`) and the item is a normal card in the grid, but
+CS2's unboxing screen behind it renders black. That screen is the game's own
+GC-driven reveal: the item card appears, the scene/image behind it does not,
+because nothing but the local inventory knows the drop. We dispatch `crate_unlock`
+(1007) with the drop id and the log records `CS2 handled it = no` - the event is
+posted, the panel does not take it. Not fixed: unlike the ordering, there is no
+evidence yet for which state the panel reads, and guessing at a Panorama event
+name is exactly what this project does not do. Next step is to find what the
+reveal page subscribes to (Lootline's `unboxer.cpp` reveal path, if it has one),
+or to close the panel ourselves after the drop.
+
+## v7.34 - the unboxed drop sorted last: it was dated 1970
+
+The v7.33 session log names the cause outright: `-> drop 7000000BF1220028` and
+`-> drop 7000000C0F631747`, against Armory ids of `0x701A1C..` / `0x701A22..`.
+
+- **The drop's date was `NowMs()`.** `NowMs()` is `steady_clock` - time since
+  boot - and `ApplyContainer` used it as the drop's creation time. That value
+  (12,522,016 ms, i.e. 3h29m of uptime) is what `StableIdFor` puts in bits
+  12..55, so every unboxed skin got `0x7000000B..` / `0x7000000C..` - below every
+  armory item's `0x701A..` - and CS2's id-ordered grid drew it at the bottom of
+  the group, exactly the report ("unboxed skins go to the bottom of n1ssan's
+  items").
+- **It also made a second copy.** The same number went into the container report
+  as `createdAt` (`1970-01-01T03:28:42Z`), the Bridge stores that ISO date and
+  re-projects `createdAtMs` from it with second precision, so the projected id
+  differed from the drop's id by the milliseconds - the next Apply saw the item
+  "missing from the cache" (the log's `1 item(s) missing ... arrives as new:
+  yes`, then `7000000BF1210F6C` next to `7000000BF1220028`) and created it again.
+- **Fixed:** new `EpochMs()` in `native_apply.cpp` (`GetSystemTimeAsFileTime`).
+  The drop's `createdAtMs` is `EpochMs() / 1000 * 1000` - real wall clock,
+  truncated to whole seconds so the id is identical after the Bridge's ISO round
+  trip. New drops now sort above every existing Armory item, carry a 2026
+  creation date, and are not re-created by the next projection.
+- **Reveal: the drop is no longer acknowledged under the page.** `AcknowledgeSettledNew(3000)`
+  gave the drop a real position three seconds after it arrived. CS2's reveal
+  keeps a six-second timer and is answered by a new *unacknowledged*
+  found-in-crate item, so that pass was taking the item away mid-reveal - the
+  best remaining explanation for the black panel now that the item itself is
+  correct. A drop whose NEW position carries `PICKUP_FOUND_IN_CRATE` now waits
+  `CRATE_SETTLE_GRACE_MS` (10 s); everything else keeps the 3 s grace.
+- Build: Release x64 clean, written to `x64/Release` - md5
+  `73f5e2ab61249fe4ff9a20b3af8b4ca8`, stamp `Debug.v7.34`, symbols at
+  `x64/Release/pdb/n1ssan-dll-v7.34.pdb`.
+- Not verified: in game (no CS2 here). Check under sort "Newest" that a fresh
+  unbox lands at the top of the Armory group, appears once, and that the reveal
+  either draws or closes instead of staying black.
+
+## v7.34a - the two 1970 drops repaired in the profile
+
+v7.34 stops new drops from being dated from uptime; the drops already unboxed
+under v7.33 kept `1970-01-01T03:10:30Z` / `1970-01-01T03:10:45Z` /
+`1970-01-01T03:28:42Z` in `armory-data.json`, so their ids (`0x7000000B..`) stay
+below every Armory item until the records themselves change.
+
+- **Repair, one time, in `bridge/armory-store.ts`.** `migrateDropTimestamps` runs
+  on read, on a history restore and on every save, and rewrites only records
+  dated before 2000; a correctly dated item is never touched. It runs beside the
+  existing v6.10 container migration and, like it, writes the file back once.
+- **The real unboxing moment is rebuilt, not invented.** The runtime writes a
+  drop's seven-day trade lock from the same `time()` call as its date
+  (`native_apply.cpp`: `drop.tradableAfter = time(nullptr) + 7 * 24 * 60 * 60`),
+  so `createdAt` is `tradableAfter - 7 days`; the record's own `updatedAt` is the
+  fallback. Both give whole seconds, the precision the Bridge already keeps.
+- **Applied to the live profile** through the Bridge itself (GET/PUT `/armory`,
+  revision 1321 -> 1322), so the running store and the file agree:
+  - `case-drop-11430969` (Souvenir PP-Bizon Candy Apple) -> `2026-11-29T16:04:28Z`
+  - `case-drop-11445901` (Souvenir P90 Wash me) -> `2026-11-29T16:04:43Z`
+  - `case-drop-12522016` (Souvenir, later open) -> `2026-11-29T16:22:39Z`
+  No pre-2000 record remains in any of the four profiles; the previous file is
+  in `armory-data.json.bak`. A save from a browser tab opened before the repair
+  is repaired again by the guard in `replace()`.
+- **Not yet in game.** `armory-inventory.json` is re-projected on the next Apply
+  (or Bridge start), then the three items arrive under new `0x701A..` ids - so
+  CS2 removes the old two and creates them again, once, with their real date.
+- Build: `npx tsc -b` clean; `bridge/armory-store.test.ts` 9/9, including the new
+  pre-2000 repair test.
+
+## v7.35 - the drop kept, the charm put away
+
+Three reports from the v7.34 session, each reproduced in that session's log.
+
+- **Black reveal, and no new-item popup: the drop was thrown away about a second
+  after it was made.** `attachments.cpp` reported the rolled wear as `%.6f`, but
+  a profile id is a hash of the *float32* wear (`ArmoryInventory::ShapeHash`).
+  The rounded number parsed back to a different float32, so the projection
+  derived `0x701A228511C300A8` for a drop the runtime had created as
+  `0x701A228511C30B2A`. The log says it plainly: `212 items ... 1 item(s) missing
+  from the cache` immediately after the drop was made - so a second object was
+  created (pickup 0, never new) and the found-in-crate one, which is what the
+  reveal page and the new-item popup wait for, was removed by the commit. The
+  report now prints `%.9g`, which round-trips a float32 exactly.
+- **The NEW position is written again after AddObject** (and after the SO_CREATED
+  listener), beside the name and casket fields the same pass already had to
+  rewrite: CS2 fills part of the object while it enters the cache, and a lost NEW
+  bit is an item that arrives as a plain slot. Nothing is written when CS2 kept
+  the bit.
+- **An applied charm is no longer re-created on the grid.** `native_apply.cpp`
+  takes the charm item out of the inventory when it is hung (`consumed charm
+  item ... removal=SUCCESS`), but the Armory profile keeps the instance on purpose
+  (a detachment makes the item again), so the next replacement put it straight
+  back. `AdoptPending` now leaves one charm item per applied kit out of the
+  projection while a weapon in the same profile carries that kit; the charm lives
+  on the gun until it is detached, and a detachment still finds its instance
+  because the projection keeps it in the managed set.
+- Build: Release x64 clean, written to `x64/Release` - md5
+  `66c475d7ec8b6600f3948e36afb2b16b`, stamp `Debug.v7.35`, symbols at
+  `x64/Release/pdb/n1ssan-dll-v7.35.pdb`.
+- Not restored: the three skins unboxed in the v7.34 session left the profile
+  (revisions 1335-1338). `armory-data.json.history.json` still holds them in
+  revision 1332 if they are wanted back.
+- Not verified: in game (no CS2 here) - that the reveal draws, that the popup
+  appears, and that an applied charm leaves the grid.
+
+## v7.36 - the crash at the main menu, and what v7.35 really did
+
+The v7.35 session (PID 35032, 00:59) faulted 23 s after injection:
+`networksystem.dll+0x4C5B4`, `read of null+0x368`, called from
+`steamnetworkingsockets.dll` - the exact fault this module was already blamed
+for, and which the v7.33 ICE change only half-covered. The ICE write was moved to
+the first packet that goes to a peer, but `Tick` still called `Receive()` at the
+main menu, and `Receive` reads CS2's **own** in-process networking copy
+(`SteamNetworkingMessages_LibV2` from `steamnetworkingsockets.dll`) as well as the
+Steam client's. That copy is the game's live connection path; calling it while CS2
+is still opening its connections is the fault. Before a match only the Steam
+client's copy is read now (`ReceiveFrom(g_steam.messages, now)`), and nothing of
+ours can be waiting there before a match.
+
+The same log answers "no skin injected": the inventory pass is deliberately held
+20 s after injection (`[armory] first frame-stage call: inventory work held for
+20000 ms`), then it committed (`desired=180 created=180 retained=0`) 3 s before
+the fault - the projection did run, it simply had not drawn yet when the process
+died. A second injection into the same process is not supported: it installs a
+second hook set.
+
+- v7.35 still in this build: the drop report carries the wear exactly (`%.9g`),
+  the NEW position is restored after AddObject, and an applied charm is left off
+  the grid. That last one shows its work in the log: the profile carries 18
+  charms of kit 37 and 27 applied charms in all, so a 207-item projection commits
+  180.
+- Build: Release x64 clean, md5 `9a3b44b2660242afff99729d67a0c6db`, stamp
+  `Debug.v7.36`, symbols at `x64/Release/pdb/n1ssan-dll-v7.36.pdb`.
+- Not verified: in game.
+
+## v7.37 - the review pass, and the interface v7.36 read by mistake
+
+A read-back over everything v7.35/v7.36 touched, checked line by line against the
+Lootline rules recorded in this tree (Lootline's own source is not on this
+machine, so that is what the cross-check can be against).
+
+- **v7.36 read the wrong interface.** `ResolveSteam` moves CS2's in-process copy
+  into `g_steam.messages` when it finds one and moves the Steam client's copy to
+  `otherMessages`, so `ReceiveFrom(g_steam.messages, now)` at the main menu was
+  still entering CS2's own networking. A `ReceiveFromClient` helper now picks the
+  client's copy (`otherMessages` when `inProcess`, else `messages`) and is the only
+  thing read before a match. In a match both are read, as Lootline does: the game's
+  copy is where a peer's session actually arrives.
+- Checked and left alone: `NextPositionVisitor` masks the NEW bit
+  (`position & 0x3FFFFFFF`), so a NEW drop at `0x40000005` counts as slot 5 and
+  never pushes the Armory's slots up; `Acknowledge` gives a settled drop a real
+  slot from the same walk; the charm skip is per kit, so 18 weapons carrying kit
+  37 retire 18 charm items and a detachment still finds its instance through
+  `SnapshotManagedItems`.
+- Known and not fixable from here: attribute 75 "tradable after" has no definition
+  in this build's schema (`SetAttributeInt(75): def null`), so the game has no
+  trade lock while the profile keeps the date. Nothing in CS2 trades an Armory
+  item, so it stays a profile-only field.
+- Cleanup: 36 old symbols files (365 MB), the crash dumps, the scratch dump
+  scripts and the preview objects are gone; only `n1ssan-dll-v7.37.pdb` remains.
+- Build: Release x64 clean, md5 `700f3ebc630454e8e11755f22eee94a2`, stamp
+  `Debug.v7.37`, symbols at `x64/Release/pdb/n1ssan-dll-v7.37.pdb`.
+- Bridge: `npx tsc -b` clean, 35/35 across `armory-store`, `attachments-sync` and
+  `armory-inventory`.
+- Not verified: in game.

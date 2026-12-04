@@ -278,6 +278,13 @@ E:.
 |   |               n1ssan-matchdetect.pdb
 |   |               n1ssanlogs.md
 |   |               
+|   +---n1ssan-radar
+|   |   |   n1ssan-radar.vcxproj
+|   |   |   src
+|   |   |   |   rada_logging.cpp
+|   |   |   |   rada_logging.h
+|   |   |   |   radar_observation.cpp
+|   |   |   
 |   +---n1ssan-injectorv2
 |   |   |   .gitignore
 |   |   |   app.manifest

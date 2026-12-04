@@ -1,4 +1,4 @@
-﻿# n1ssan — Operation Roadmap
+# n1ssan — Operation Roadmap
 
 Project: n1ssan
 Baseline: Solid Safe House
@@ -2315,7 +2315,7 @@ The release list's top three plus CI. Nothing committed.
 
 - **An in-game self-test.** `[selftest]` (`src/diagnostics/selftest.cpp`): a file dropped next to the status records (`tools\run-selftest.ps1` writes it: `status\selftest.request`) makes the Armory main thread create an AK-47 with a paint kit, a sticker and a Storage Unit, read the definition and the sticker kit back out of the cache, write the unit's "items count" and date, and remove all three - one `[selftest] PASS|FAIL <step>` line per step plus `RESULT PASS n/n` in `status\selftest.result`. The request file is deleted before the pass runs, so a crashing test cannot loop. This is the difference between "the DLL loaded" and "the pipeline works in this client".
 - **One-click crash pack.** `tools\crash-pack.ps1` zips the last 200 log lines, the session and crash reports, the dump reference, the newest status records and the self-test result into `n1ssan-crashpack-<utc>.zip` next to the log. No more "paste your n1ssanlogs.md and hope".
-- **Per-subsystem kill switches and the automatic safe mode.** `src/config/feature_flags.cpp` reads `configs\n1ssan-modules.json` (`inventory`, `online`, `gloves`, `agents`, `skins`, `spray`, `safeMode`); absent keys stay on, so a missing file can never empty an inventory. When the previous session left its `n1ssanlogs.open` marker behind, safe mode switches all six off for that session and says so, unless the file explicitly says `"safeMode": false`. Gates: the armory work gate (`frame_stage.cpp`), `OnlineMainThreadTick`, the apply pass, and the glove/agent assignments in `NativeEquipment::Restore`.
+- **Per-subsystem kill switches and the automatic safe mode.** `src/config/feature_flags.cpp` reads `configs\n1ssan-modules.json` (`inventory`, `online`, `gloves`, `agents`, `skins`, `spray`, `safeMode`); absent keys stay on, so a missing file can never empty an inventory. When the previous session left its `n1ssanlogs.open` marker behind, the crash trap's `n1ssanlogs.fault` record decides whose fault it was: safe mode switches all six off for that session when the fatal fault was in `n1ssan-dll.dll` or in no module at all, and leaves them on when it was inside a game module; an explicit `"safeMode": false` still overrides the decision. Gates: the armory work gate (`frame_stage.cpp`), `OnlineMainThreadTick`, the apply pass, and the glove/agent assignments in `NativeEquipment::Restore`.
 - **Signature preflight.** `LogSignatureHealth()` now splits required from optional signatures and returns the first missing required one. `InjectThread` refuses to install a single hook when one is missing: `[preflight] <name> did not resolve` plus a status record `FAILED|reason=signature=<name>|code=E_SIGNATURES_STALE`, which the Bridge's failure map now explains. The glove/agent/knife signatures stay optional, since those subsystems already degrade on their own.
 - **CI.** `.github/workflows/ci.yml` in the DLL (MSBuild Release x64, artifact upload) and in the bridge (`npm test`, 124 tests, plus `scripts/verify-schema.mjs`). The schema check is the useful half: it fails when a container drop names a definition the schema does not have, or a paint kit that definition does not accept - the silent "items vanished" class. Green today (2059 definitions, 210 containers).
 - Build: Release x64 clean. **Not installed**: `cs2.exe` (PID 14384) still had the v7.28 DLL loaded, so the linker could not replace it and the build went to `x64\Release-pending\n1ssan-dll.dll` (md5 `bd39789d66bf7436b4df1aa15fa12d05`, build stamp `Debug.v7.29`); symbols at `x64\Release\pdb\n1ssan-dll-v7.29.pdb`. `tools\install-pending.ps1` copies it over once the game is closed.
@@ -2617,3 +2617,256 @@ machine, so that is what the cross-check can be against).
 - Bridge: `npx tsc -b` clean, 35/35 across `armory-store`, `attachments-sync` and
   `armory-inventory`.
 - Not verified: in game.
+
+## v7.38 - NEW is per item, a package leaves after its reveal, Online gets a switch
+
+**Reported:** "the new item popup doesn't show dozens of items as new on every
+injection - it should distinguish items new in this session from items already in
+the profile; a souvenir unboxed from an n1ssan case is new in that session and
+existing in the next; after unboxing a souvenir package the reveal page is black
+until it is closed, then the skin is in the inventory; add a third switch,
+Online, to the Armory's Extra Features card, working after injection, except
+during a match."
+
+- **NEW is per item, not per profile.** `AdoptPending` gave every item
+  `pickup = 0` (v7.33's fix for the sink-to-bottom report), so the delivered
+  record decided nothing and no injected item could ever arrive as new. Each
+  item now answers its own question - `allowNew && !DeliveredBefore(item,
+  PriorIdFor(item))` - and only those take `PICKUP_PURCHASED`. The
+  `MAX_NEW_AT_ONCE` (16) gate stays exactly where it was: a first-ever import
+  of a hundred-plus items arrives with **no** badges, and a session that adds
+  four new skins badges those four and nothing else. That also removes the
+  injection-time burst the network thread faulted on: the fault never needs a
+  hundred simultaneous arrivals to be asked for.
+- **A drop is recorded the moment CS2 receives it.** New exported
+  `ArmoryInventory::MarkDelivered(id)`, called from `ApplyContainer` right after
+  the drop is created. Waiting for the next adoption would re-badge the item the
+  player just unboxed (the Bridge writes the drop into the profile, the next
+  projection then sees an unknown id), and a session ending before an adoption
+  would forget it and badge it in the next session - which is exactly the "new
+  in this session, existing after it" rule asked for.
+- **A badge outlives the injection that made it, briefly.**
+  `AcknowledgeSettledNew` settles a `PICKUP_PURCHASED` item at
+  `NEW_BADGE_SETTLE_GRACE_MS` (20 s) instead of the 3 s default; the crate
+  grace stays at 10 s. The settle still has to happen - badged items share one
+  slot and sink under the default items while they hold the bit - but the
+  popup is the whole point of the badge.
+- **A package opened as its own tool leaves the cache after its reveal page,
+  not before it.** `ApplyContainer` removed the case object immediately. For a
+  keyed case that is right: the case and the drop are different items and the
+  page keeps its subject. A souvenir package is its own tool (`UseTool(case,
+  case)` / `UseTool(undefined, package)`, native_apply.cpp:1725), so the item
+  the page binds to **is** the object being taken away - the page had nothing
+  to draw, while the drop it announced was already in the cache, which is the
+  reported black panel followed by a normal card in the grid. New
+  `RevealRetire` queue: when `job.keyId == 0` the package id waits
+  `REVEAL_RETIRE_MS` (10 s, the same window the cache gives a found-in-crate
+  drop before settling) and is removed on the main thread inside `ProcessJobs`,
+  with `destruct = false` as the immediate path uses. Keyed cases are unchanged.
+- **The Online module gets a switch on the Armory page.** Third row, labelled
+  "Online", in the Extra Features card; the Bridge's existing
+  `n1ssan-features.json` (already watched by the runtime - `autoAcceptMatch`
+  and `fpsCounter` are read this way) carries `"online": true|false`, default
+  **on**, `FeatureFlags`/`DEFAULT_FEATURES`/`readFeatures`/`POST /features`
+  and `src/shared/features.ts` all widened to it. On the DLL side
+  `ReadSettingsOnce` became `RefreshWanted` (re-read every 2 s) +
+  `ApplySwitch(inMatch)`: the switch takes effect on a running injection, and
+  a change made **during a match** is held and applied when the match ends,
+  because opening and closing P2P sessions while CS2 holds live connections is
+  the state `networksystem.dll+0x4C5B4` was faulting on. The older
+  `n1ssan-online.json` (`{"enabled": …}`) still answers when the Bridge has no
+  Online key; a missing file in both still means on.
+- **Not touched:** the `crate_unlock` (1007) dispatch, whose log line still
+  says `CS2 handled it = no`, and `ArmoryMainThreadTick`'s 20 s settle. If the
+  panel stays black in v7.38, the page's subject is not the whole cause and the
+  event name is the next thing to find - not guessed at.
+- Build: Release x64 clean, md5 `5032951804091f7a7eea0fc8c83c1359`, stamp
+  `Debug.v7.38`.
+- Bridge: `npx tsc -b` clean, 126/126 (`npm test`).
+- Not verified: in game (no CS2 on this machine). What to look for: at the
+  main menu after an injection, no NEW badges on a profile that was already
+  delivered (`[armory-inventory] ... arrives as new: no`, then
+  `replacement committed`); after adding a few skins, badges on exactly those
+  and `[socache] N new Armory item(s) acknowledged` ~20 s later; a souvenir
+  package open where the reveal draws (or closes) with the package still in
+  the grid, then `[use-tool] 1 opened package(s) left the grid after the reveal
+  page had them`; and `[online] switched off from the Armory page, no re-
+  injection needed` when the card's third switch is turned off outside a match.
+## v7.39 - Online leaves Steam alone until a match, and the ICE setting is gone
+
+**Reported:** "the game crashes at the main menu, a second or two after the
+injection" - `networksystem.dll+0x4C5B4`, read of `null+0x368`, called out of
+`steamnetworkingsockets.dll`, in three sessions in a row, none of which had ever
+seen a match, each landing right after the inventory was staged.
+
+Two things this module did to CS2's own networking, both removed:
+
+- **The ICE setting is not written at all.** `SetRelayOnly` wrote
+  `CONFIG_ICE_ENABLE` = 0 through `ISteamNetworkingUtils_SetGlobalConfigValueInt32`,
+  on CS2's *own* copy of the library as well as the Steam client's. That value is
+  a global inside `steamnetworkingsockets.dll`: it applied to every socket the
+  library holds, the game's Game Coordinator connection included, and it was
+  written the moment the module turned on - at the main menu, while CS2 was still
+  opening that very connection. The write, the two interface lookups it needed
+  (`SteamNetworkingUtils_LibV4`, `SteamAPI_SteamNetworkingUtils_SteamAPI_v004`)
+  and the `SetIntFn`/`CallBool` path are gone; `"relay settings found"` has left
+  the `[online] Steam P2P ready` line with them.
+- **Nothing of ours touches Steam before a match.** `Tick` returns at
+  `if (!inMatch)` before `ResolveSteam()` is ever called, so no interface is
+  resolved and no session is received from while the game is opening its own
+  connections. Nothing of ours can be waiting there anyway: a peer only exists
+  inside a match. A match that ends closes what it opened, once (`Stop()`, which
+  no longer resets ICE), and then says nothing more to Steam until the next one.
+- The pre-match receive path (`ReceiveFromClient`, the "read the Steam client's
+  copy only outside a match" branch) and the peer-`here` loop around it are gone
+  with it - they only ran in the window that was faulting. The log line on close
+  now reads `[online] sessions closed - other players' guns, knives, gloves and
+  agents are back to how the game draws them`.
+- **The cost, recorded plainly:** with no ICE setting written, the connection is
+  whatever Steam chooses by default. A direct path between two peers may be
+  taken, which the old write was there to prevent. That privacy measure cannot be
+  set safely from inside CS2's process, because the setting is not ours alone.
+- Build: Release x64, 780,288 bytes, md5
+  `f575edc1dfe636ae882de9bc66861ffc`, stamp `Debug.v7.39`, symbols at
+  `x64/Release/pdb/n1ssan-dll-v7.39.pdb`.
+- Verified in game: the user injected v7.39, sat at the main menu where the
+  previous three sessions faulted, and reported it fixed.
+
+## v7.40 - the Storage Unit survives a restart
+
+**Reported:** "the storage unit's contents are gone after I restart CS2" - the
+units come back empty while the Armory still lists the items as being inside
+them.
+
+- **The state file was keyed by something that does not survive a restart.** A
+  real item id is derived from the Armory instance *and* the moment it was first
+  created, so the same item has a different id in the next session. `state.json`
+  recorded `{"item": <id>, "unit": <id>}` pairs, and `LoadState` then resolved
+  those ids against a projection that no longer contained them: every pair was
+  silently dropped, and `SyncUnitCounts` wrote the empty result back over the
+  file. The Armory's own view of what is inside a unit is durable, which is why
+  the two disagreed.
+- **The pairs are held by instance id now.** New `g_storedInstances`
+  (`instance -> unit instance`) is the durable truth and is what is saved:
+  `{"itemInstance": "…", "unitInstance": "…"}`. An instance keeps its id for
+  ever, so a restart reads back exactly what was written.
+- **Older files still load.** The numeric form is read into `g_storedLegacy` and
+  resolved through the projection on the next adoption - `FindManaged` first,
+  then `FindManagedByLegacyId` (the pre-v7.11 hash) - and is held by instance
+  from then on. New `ReadStringValue` reads a quoted value; the numeric reader
+  now anchors on the key's own colon instead of the first `:` in the file.
+- **`SyncUnitCounts` became `ReconcileStored()`.** It takes the projection's
+  snapshot once, builds the instance pairs, drops a pair whose item or unit is
+  no longer in the profile (or whose unit is no longer a casket) and logs how
+  many it dropped, then writes both maps under one lock and saves once.
+- A move now saves at the moment the pair changes rather than after
+  `RecreateInUnit`, and a move whose item the projection no longer carries says
+  so: `[tools] storage: <id> moved, but the projection no longer carries it -
+  not made again`.
+- Log line: `[tools] state loaded: N stored item(s), M by instance id, D
+  detachment charge(s), U used pack(s)`.
+- Build: compiled clean (`MSBuild -t:ClCompile`, Release x64) but never linked
+  on its own - it shipped in v8.0, which is the first binary that contains it.
+- Not verified in game: store an item, restart CS2, and it should still be in
+  its unit, with `N by instance id` non-zero in the load line.
+
+## v7.41 - the gun keeps its skin, and the CT gloves stay on
+
+**Reported:** "skins sometimes don't render on first spawn - I had to buy the
+weapon again for the skin to load"; "for CT gloves, from round 3 or 4 onwards I
+had to play with the default gloves".
+
+Two separate overwrite paths, one fix each:
+
+- **The id-back repair budget stranded a gun until it was rebought.**
+  `RealItemIdBack` allows five repairs per weapon, refilled only after
+  `ID_BACK_REFILL_MS` (20 s) with **no repair at all**. A gun CS2 keeps
+  re-sending every pass - which is the normal case for the gun you bought once
+  and keep - never goes quiet, so the refill never came, the cap answered
+  "already applied" for the rest of the match, and the view sat on the real item
+  until a new weapon entity (a re-buy) reset the state. The budget is now a
+  rolling window (`ID_BACK_WINDOW_MS`, 20 s, `windowStartMs` added to
+  `IdBackState`): the same ceiling of one rebuild a second and at most five in
+  the window, but the count restarts when the window elapses, so a gun cannot be
+  stranded for the length of a match.
+- **The glove follow-up chain never re-armed after the first spawn.**
+  `RunGloves`' chain (writes at 0.4 / 1.2 / 3 s) was keyed on `PAWN_SpawnTime`,
+  and this build does not trust that field - it pins it to the last good value
+  (`spawn time keeps moving (126.61) - ignoring it for this session`), so the
+  chain fired once and never again. The single write on the respawn frame is
+  then overwritten by CS2's own round-start model rebuild, which is the default
+  gloves from round three or four on. Health leaving zero is the signal that does
+  hold up: `respawned` now rewinds the chain (`g_followUpSpawnTime`, `g_spawnSeenAt`,
+  `g_followUpIndex = 0`), so every spawn gets its own 0.4 / 1.2 / 3 s writes.
+- Deliberately not done: reading the view's paint attributes inside
+  `IsAlreadyApplied` (recorded in the code as the cause of the v4.9 flicker and
+  rebuild storm), and an extra post-settle rebuild sweep, which is unproven and
+  only adds rebuild cost.
+- Build: not linked on its own; the source change went into v8.0.
+- Not verified in game: a CT half where the gloves hold past round 3, and a gun
+  whose skin paints on the first spawn without a re-buy. What to look for in the
+  log: `[glove-runtime] respawn detected` followed by further glove writes in
+  the same round, and no gun left on its real skin after a round start.
+
+## v8.0 - the first binary with v7.40 and v7.41 in it
+
+The minor had run past 9, so the stamp rolls to a new major by the scheme in
+`overlay_version.h` (`v7.41 -> v8.0`). This build exists to ship the two
+compiled-but-unlinked fixes; no source beyond the stamp changed.
+
+- **Links the Storage Unit fix (v7.40) and the two round-start fixes (v7.41)**
+  for the first time. Both had been compiled clean in their own turns, but
+  `cs2.exe` held `n1ssan-dll.dll` every time a link was attempted (`LNK1104`),
+  so the game was still running v7.39.
+- Build: Release x64, full `MSBuild` exit 0, 793,600 bytes, md5
+  `6b68b9116b4c4615ea81003e4f473e3c`, stamp `Debug.v8.0`, symbols at
+  `x64/Release/pdb/n1ssan-dll-v8.0.pdb`.
+- Verified: `Debug.v8.0` is in the binary and `Debug.v7.41` is not, so the stamp
+  and the code agree.
+- Not verified in game (none of v7.40, v7.41 or v8.0 has been played). Open in
+  game: skins on the first spawn, CT gloves past round 3, and a Storage Unit that
+  still holds its items after a restart. The v7.39 session log also still shows
+  21 items that `did not read back its saved attachments`, one
+  `SetAttributeInt(232): def null`, and a ~460-690 ms first FPS compose
+  `[perf-spike]`; none of those was addressed here.
+
+## Packaging round - Rada's component now builds, ships and is documented
+
+**Reported:** "continue from the handoff: the integration works in place, but nothing packages it, no CI path builds it, and no document mentions it."
+
+- **The release now builds `n1ssan-radar.dll`.** `release\n1ssan-release.bat` gained a step
+  immediately after the DLL (plus a `radar` target for the single-component loop), and its
+  staging block copies `development\n1ssan-radar\x64\Release\n1ssan-radar.dll` into `dll\` with
+  `|| goto failed`. Required rather than optional: n1ssan-dll's trigger resolves the component as a
+  sibling path, so an archive without it ships an Armory whose Rada panel can never activate - and a
+  silent absence is exactly the failure this round was meant to close. It was **not** added to
+  `n1ssan-dll.sln`: that solution belongs to the dll submodule and stays untouched.
+- **The package guard was widened, not weakened.** `tools/verify-package.ps1` now requires
+  `dll/n1ssan-radar.dll`, checks it is x64, and replaced "exactly one n1ssan runtime" with an
+  allow-list of the two known components - a planted `n1ssan-gloves.dll` still fails. `tools/release.ps1`
+  records it as a hashed artifact. All three directions were exercised against an unpacked archive:
+  staged → `PACKAGE VERIFY OK`; component removed → FAIL on `present dll\n1ssan-radar.dll`; stale companion
+  added → FAIL on the component check.
+- **The injector knows about the component and never requires it.** One advisory line after MinHook
+  (`Rada: ready` / `present but not a usable x64 DLL` / `component not installed`) that cannot set an exit
+  code, because Rada is administrator-only and a player with no interest in hosting must keep getting a normal
+  injection. `GameProcess.HasModulePrefix` excludes `InjectorConfig.RadarDllName`: the prefix scan for "already
+  injected" would otherwise be satisfied by an observation module that hooks nothing, which could skip the DLL a
+  player actually needs or pass module verification with no runtime loaded at all. The exact-name half of every
+  call site still covers the real runtime.
+- **Contracts and docs.** `contracts.md` gained §10 `/radar/*` endpoint rows and a new §11 (switch file,
+  `state-<pid>.json`, `radar-<pid>.status`, omitted-instead-of-zero field behaviour, and the note that the interface
+  struct's size check **is** this contract's versioning); its change checklist gained the packaging step.
+  `RELEASE.md` (artifacts tree, the never-add-companion-DLL paragraph now names why Rada is exempt, compatibility
+  table row), `DEVELOPMENT.md` (component build row, runtime paths, "not a second runtime" gotcha), and
+  `Project Structure.md`. Stale test counts corrected to 177.
+
+- Build: `dotnet build development\n1ssan-injectorv2\n1ssan-injector.csproj -c Release` → 0 warnings / 0 errors (output
+  postdates all three edited sources, so the new code really compiled). Bridge `npm test` 177/177. Both native
+  projects still link clean at Release|x64; **no native source changed this round**, only tooling and docs.
+- Verified: package verification in the three directions above, against an unpacked
+  `n1ssan-Beta.Build.v1.0.1-win64.zip` plus a temp copy of the freshly built radar DLL (temp tree deleted after).
+- Not verified: a full `release\n1ssan-release.bat build` end to end (Apex/Tauri was not rebuilt here), and anything
+  in game - Rada has still never been observed against a live client. Nothing is committed yet; both submodules are
+  dirty and `development/n1ssan-radar/` is untracked, so the component must be added to the submodule-or-parent history
+  before any release claims it.

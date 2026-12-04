@@ -139,7 +139,7 @@ DOMINATE coordinates game detection, Bridge startup, and injection. The injector
 
 ## <img src="https://api.iconify.design/lucide/package.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Releases
 
-The workspace version is tracked in [`VERSION`](VERSION). The current recorded version is **Beta.Build.v1.0.0**.
+The workspace version is tracked in [`VERSION`](VERSION). The current recorded version is **Beta.Build.v1.0.2**.
 
 Release archives use the format:
 

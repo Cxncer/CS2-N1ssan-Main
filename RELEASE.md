@@ -50,6 +50,7 @@ release/
     data/offsets.json             signature/offset dataset Apex checks and rewrites
     dll/n1ssan-dll.dll
     dll/MinHook.x64.dll
+    dll/n1ssan-radar.dll          Rada observation component (administrator-only)
     injector/n1ssan-injector.exe
     runtime/node.exe
     runtime/bridge/server.js
@@ -72,10 +73,14 @@ Naming: `n1ssan-<version>-win64.zip` — for example
 instead. Keep every published archive: it is the rollback target. Each build also adds
 one line to `## Release History` in `Operation Roadmap.md`.
 
-The staged DLL folder intentionally contains exactly one runtime. Never add
+The staged DLL folder holds one runtime plus the Rada observation component. Never add
 `n1ssan-gloves`, `n1ssan-matchdetect`, or `n1ssan-attribdetect` binaries from
 `supporting/` — those are development references, and a second copy hooking
-FrameStageNotify crashes the client during a match.
+FrameStageNotify crashes the client during a match. `n1ssan-radar.dll` is not in that
+class: it installs no hooks at all (it only reads), and n1ssan-dll's trigger resolves it
+as a sibling path, so omitting it would ship an Armory whose Rada panel can never activate.
+`tools/verify-package.ps1` enforces both halves — the component must be present, and any
+other `n1ssan*.dll` still fails the package.
 
 ## Build
 
@@ -109,6 +114,7 @@ agree on (also recorded in the manifest):
 | Loadout runtime document | 2 (attachments 1) | Bridge → DLL |
 | Integration snapshot | 3 | Bridge → UI |
 | Loadout profiles | 1 | Bridge → UI |
+| Rada component interface | struct size check (no version number) | n1ssan-dll trigger → n1ssan-radar module |
 
 A newer component must keep reading the previous document version; a reader must reject a
 document from a newer version instead of guessing. When a contract changes, update
@@ -118,14 +124,14 @@ document from a newer version instead of guessing. When a contract changes, upda
 
 Before publishing:
 
-1. `release\n1ssan-release.bat verify` — native DLL builds, status harness 38/38, launcher and
-   injector build, Bridge `tsc -b` clean, `npm test` 100/100, `npm run build` clean.
+1. `release\n1ssan-release.bat verify` — native DLL and the Rada component build, status harness 38/38, launcher and
+   injector build, Bridge `tsc -b` clean, `npm test` 177/177, `npm run build` clean.
 2. `release\n1ssan-release.bat build` — packaging succeeds and writes only
    `release/n1ssan-<version>-win64.zip`; inspect `n1ssan/data/manifest.json` inside the archive and
    confirm the component commits are the intended ones.
 3. `release\n1ssan-release.bat verify-package` (`tools/verify-package.ps1`) — required files
-   present, every binary x64, exactly one n1ssan runtime in `dll/`, manifest version
-   matching `VERSION`, and every recorded artifact hash still matching disk.
+   present including `dll/n1ssan-radar.dll`, every binary x64, only the runtime and known components in
+   `dll/`, manifest version matching `VERSION`, and every recorded artifact hash still matching disk.
 4. Unpack the archive and launch `n1ssan/n1ssan-launcher.exe` on a clean data directory
    (`%LOCALAPPDATA%\n1ssan` moved aside) and confirm the launcher reaches READY.
 5. In game: apply a Loadout profile and an Armory inventory; confirm skins, stickers, and

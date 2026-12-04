@@ -48,6 +48,7 @@ $artifactNames = @(
     'data\offsets.json',
     'dll\n1ssan-dll.dll',
     'dll\MinHook.x64.dll',
+    'dll\n1ssan-radar.dll',
     'injector\n1ssan-injector.exe',
     'runtime\node.exe',
     'runtime\bridge\server.js',

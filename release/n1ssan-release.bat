@@ -15,6 +15,7 @@ rem   release\n1ssan-release.bat build            build everything, stage, archi
 rem   release\n1ssan-release.bat verify           build every component and run every check
 rem   release\n1ssan-release.bat verify-package   check the staged release layout
 rem   release\n1ssan-release.bat dll              native DLL only
+rem   release\n1ssan-release.bat radar            Rada observation component only
 rem   release\n1ssan-release.bat injector         injector only
 rem   release\n1ssan-release.bat launcher         launcher only
 rem   release\n1ssan-release.bat bridge           Bridge + web bundle only
@@ -59,6 +60,7 @@ rem ---------------------------------------------------------------- dispatch
 if /i "%TARGET%"=="verify" goto verify
 if /i "%TARGET%"=="verify-package" goto verify_package
 if /i "%TARGET%"=="dll" goto build_dll
+if /i "%TARGET%"=="radar" goto build_radar_only
 if /i "%TARGET%"=="injector" goto build_injector_only
 if /i "%TARGET%"=="launcher" goto build_launcher_only
 if /i "%TARGET%"=="bridge" goto build_bridge_only
@@ -152,6 +154,18 @@ echo === 1/5 n1ssan-dll.dll ^(x64 Release^) ===
 if errorlevel 1 goto failed
 if /i "%TARGET%"=="dll" goto done
 
+rem ---------------------------------------------------------------- Rada observation component
+rem Separate project, separate DLL. n1ssan-dll.dll carries only the trigger that loads this file
+rem (development/CS2-n1ssan/src/rada/trigger.cpp); the observation code and the schema/entity scanning it
+rem reuses live here. Staging requires it, so a release can never ship an Armory whose Rada panel is dead
+rem because nobody built the component. Not added to n1ssan-dll.sln on purpose: that solution belongs to the
+rem dll submodule and stays untouched.
+echo.
+echo === 1b n1ssan-radar.dll ^(x64 Release^) ===
+"%MSBUILD%" "%ROOT%\development\n1ssan-radar\n1ssan-radar.vcxproj" /m /nologo /v:minimal /p:Configuration=Release /p:Platform=x64
+if errorlevel 1 goto failed
+if /i "%TARGET%"=="radar" goto done
+
 :build_injector_only
 echo.
 echo === 2/5 n1ssan-injector.exe ^(win-x64^) ===
@@ -212,16 +226,18 @@ mkdir "%RELEASE%\runtime\bridge"            || goto failed
 mkdir "%RELEASE%\web\dist"                  || goto failed
 mkdir "%RELEASE%\data"                      || goto failed
 
-rem The DLL folder holds exactly one runtime. Stale companion DLLs
-rem (n1ssan-gloves / n1ssan-matchdetect / n1ssan-attribdetect) are deliberately
-rem not copied: a second copy hooking FrameStageNotify duplicates inventory
-rem writes and crashes the client when a match starts.
+rem The DLL folder holds one runtime plus the Rada observation component. Stale companion DLLs
+rem (n1ssan-gloves / n1ssan-matchdetect / n1ssan-attribdetect) are deliberately not copied: a second
+rem copy hooking FrameStageNotify duplicates inventory writes and crashes the client when a match starts.
+rem n1ssan-radar.dll is different in kind - it installs no hooks, it only reads - and n1ssan-dll.dll's trigger
+rem resolves it as a sibling path, so it must travel next to the runtime or Rada cannot activate at all.
 rem Apex sits beside the launcher; the dataset it checks and rewrites lives in data\.
 copy /y "%ROOT%\development\n1ssan-apex\src-tauri\target\release\n1ssan-apex.exe" "%RELEASE%\" >nul || goto failed
 copy /y "%ROOT%\development\n1ssan-apex\definitions\offsets.json" "%RELEASE%\data\" >nul || goto failed
 
 copy /y "%ROOT%\development\CS2-n1ssan\x64\Release\n1ssan-dll.dll"  "%RELEASE%\dll\" >nul || goto failed
 if exist "%ROOT%\development\CS2-n1ssan\x64\Release\MinHook.x64.dll" copy /y "%ROOT%\development\CS2-n1ssan\x64\Release\MinHook.x64.dll" "%RELEASE%\dll\" >nul || goto failed
+copy /y "%ROOT%\development\n1ssan-radar\x64\Release\n1ssan-radar.dll" "%RELEASE%\dll\" >nul || goto failed
 
 xcopy /y /q /e /i "%ROOT%\build\injector\*" "%RELEASE%\injector\" >nul || goto failed
 
@@ -284,12 +300,14 @@ exit /b 0
 rem ---------------------------------------------------------------- verify
 :verify
 echo.
-echo === verify 1/5 native DLL ===
+echo === verify 1/5 native runtime + Rada component ===
 if not defined MSBUILD (
     echo Could not find Visual Studio / MSBuild ^(vswhere.exe^).
     goto failed
 )
 "%MSBUILD%" "%ROOT%\development\CS2-n1ssan\n1ssan-dll.sln" -p:Configuration=Release -p:Platform=x64 /m /nologo /v:minimal
+if errorlevel 1 goto failed
+"%MSBUILD%" "%ROOT%\development\n1ssan-radar\n1ssan-radar.vcxproj" -p:Configuration=Release -p:Platform=x64 /m /nologo /v:minimal
 if errorlevel 1 goto failed
 
 echo.

@@ -79,6 +79,7 @@ $required = @(
     'data\manifest.json',
     'dll\n1ssan-dll.dll',
     'dll\MinHook.x64.dll',
+    'dll\n1ssan-radar.dll',
     'injector\n1ssan-injector.exe',
     'runtime\node.exe',
     'runtime\bridge\server.js',
@@ -136,13 +137,21 @@ if (Test-Path $datasetPath) {
     }
 }
 
-# The DLL folder holds exactly one runtime. A second copy hooking
-# FrameStageNotify crashes the client, so any extra n1ssan*.dll is a failure.
+# The DLL folder holds one runtime and the Rada observation component. A second copy
+# hooking FrameStageNotify crashes the client, so any other n1ssan*.dll is a failure.
+# n1ssan-radar.dll is exempted deliberately: it installs no hooks at all - n1ssan-dll.dll
+# loads it into the game process only when an authenticated Bridge session wrote the
+# Rada switch (development/CS2-n1ssan/src/rada/trigger.cpp) - so shipping it beside the
+# runtime is expected, while a stale n1ssan-gloves / n1ssan-matchdetect copy still fails.
+$knownComponents = @('n1ssan-dll.dll', 'n1ssan-radar.dll')
 $extraDlls = @(Get-ChildItem (Join-Path $Release 'dll') -Filter 'n1ssan*.dll' -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -ne 'n1ssan-dll.dll' })
-Check 'dll folder holds exactly one n1ssan runtime' ($extraDlls.Count -eq 0) (($extraDlls | ForEach-Object { $_.Name }) -join ', ')
+    Where-Object { $knownComponents -notcontains $_.Name })
+Check 'dll folder holds only the runtime and known components' ($extraDlls.Count -eq 0) (($extraDlls | ForEach-Object { $_.Name }) -join ', ')
 
-foreach ($relative in @('n1ssan-launcher.exe', 'n1ssan-apex.exe', 'injector\n1ssan-injector.exe', 'dll\n1ssan-dll.dll', 'runtime\node.exe')) {
+$runtimeDll = Join-Path $Release 'dll\n1ssan-dll.dll'
+Check 'the runtime itself is present in dll\' (Test-Path $runtimeDll)
+
+foreach ($relative in @('n1ssan-launcher.exe', 'n1ssan-apex.exe', 'injector\n1ssan-injector.exe', 'dll\n1ssan-dll.dll', 'dll\n1ssan-radar.dll', 'runtime\node.exe')) {
     $path = Join-Path $Release $relative
     if (!(Test-Path $path)) { continue }
     $machine = Get-PeMachine $path

@@ -215,14 +215,70 @@ state.
 | `/runtime-mode` | POST | Publish `loadout`/`armory`; reset clears the choice |
 | `/integration/snapshot`, `/integration/simulator` | GET | Local contracts |
 | `/session/heartbeat`, `/session/active` | POST/GET | Browser session tracking |
+| `/radar/login`, `/radar/logout` | POST | Administrator session: scrypt-verified credential → HttpOnly cookie, throttled |
+| `/radar/session` | GET | The signed-in administrator's identity and issued agent token |
+| `/radar/enable`, `/radar/disable` | POST | Write or withdraw the native Rada switch for that session only |
+| `/radar/state`, `/radar/health`, `/radar/diagnostics` | GET | Rada state, health, diagnostics — `401` until a session exists |
+| `/radar/events` | GET | SSE observation feed |
 
 The UI validates every document it accepts (`isDiagnosticsDocument`,
 `parseArmoryDocument`); an unknown shape is a rejection, not a best-effort read.
 
-## 11. Change checklist
+## 11. Rada observation component
+
+| | |
+| --- | --- |
+| Writers | `development/n1ssan-radar` (`n1ssan-radar.dll`, loaded into the game process by n1ssan-dll's trigger) and Bridge (`bridge/radar-auth.ts` writes the switch) |
+| Readers | Bridge (`bridge/radar-feed.ts`, `/radar/*`) and the Armory Rada panel |
+| Switch | `%LOCALAPPDATA%\n1ssan\configs\n1ssan-rada.json` — written only by an authenticated Bridge session |
+| State document | `%LOCALAPPDATA%\n1ssan\radar\state-<pid>.json` (TEMP fallback) |
+| Status record | `radar-<pid>.status`, protocol 2, in the DLL's status directory |
+
+The native boundary is one struct: `development/CS2-n1ssan/src/rada/rada_interface.h`, included by both
+projects so a changed field breaks one compile instead of becoming a runtime mismatch between two hand-written
+copies. It carries its own size, and the module refuses a host whose size differs — that check **is** the version
+mechanism for this contract; there is no separate number to bump, and `n1ssan-dll.dll` carries none of Rada's
+observation code.
+
+`state-<pid>.json`: `{ schemaVersion, seq, observedAtUtc, emitterPid, agent, map, localTeam, counts{T,CT},
+bomb?, players: [{ entityIndex, steamId, team, health, name, model, colorIndex, armor, money, hasHelmet,
+hasDefuser, position{x,y}, eyeYaw, weapons{primary, secondary, active, melee[], utilities[]}, carryingBomb }] }`.
+`team` is `T` / `CT` / `none` / `spectator` (the engine's 2/3 is translated in the native module, never in the Bridge);
+`localTeam` is one of those or `null`; `eyeYaw` is the **second** component of `C_CSPlayerPawn::m_angEyeAngles`
+(yaw, not pitch); `bomb` is `{ kind: carried|planted, planted, ticking, defused, defusing?, fuseSeconds?,
+defuseSeconds?, position{x,y} }`. Every field is read through the class and field name the CS2 Rada prototype proved
+(`C_CSPlayerPawn`, `CCSPlayerController`, `CPlayer_WeaponServices`, `CCSWeaponBaseVData`, `CSkeletonInstance`,
+`C_PlantedC4`, ...). The resolver matches the declaring class exactly and does not walk base classes, so
+`C_CSPlayerPawnBase` is wrong for armour and eye angles even though it looks plausible.
+
+Entities are identified by schema class name (`CEntityIdentity` → class info), which is what lets one pass find
+`CCSPlayerController`, `C_C4` and `C_PlantedC4`; the designer name (`cs_player_controller`) is the fallback for
+controllers only, because a patch that moves the class-info indirection must not empty the radar.
+
+A field whose schema name does not resolve in the current build is **omitted** from the object rather than reported
+as zero, so an older client shows fewer fields, not wrong ones: `[rada] field health: N/M fields resolved missing=…`
+naming any that did not. `map` is empty when global vars could not be read, and the page must then draw no map rather
+than a wrong one. The Bridge validates every document (unknown shape = rejection with a reason), and a feed older
+than the stale window is `STALE`, never `LIVE`.
+
+`agent` is the token the Bridge issued when it wrote the switch; Rada echoes it into every snapshot, which is how
+the Bridge decides that this emitter was enrolled by an administrator rather than merely being some process on the
+machine. Because the Bridge enrols one token per login, n1ssan-dll restarts the loaded module when the switch names
+a different token: a stale emitter keeps a valid-looking feed that the Bridge would otherwise reject. Separation is deliberate in both directions: `radar-<pid>.status` never uses the `cs2-<pid>.status` name,
+state documents live in their own directory, and the injector's "already injected" prefix scan excludes
+`n1ssan-radar.dll` — so Rada can neither be mistaken for an n1ssan session nor make one look present.
+
+Rada is off unless the switch file says otherwise. That gate is separate from feature flags on purpose:
+`config/feature_flags.h` treats an absent key as ON, which is right for inventory and wrong for observation.
+
+## 12. Change checklist
 
 1. Bump the document/record version and keep the previous one readable.
 2. Add a migration that preserves user data; never rewrite in place without backup.
 3. Update the writer, every reader, this file, and the tests that assert the shape
    (`bridge/*.test.ts`, `supporting/n1ssan-status-tests` for status records).
-4. Record the change in the operation roadmap.
+4. If a component gains or renames a shipped artifact, update all three places that know
+   about packaging: the staging block in `release\n1ssan-release.bat`, `artifactNames` in
+   `tools/release.ps1`, and the required-file plus x64 checks in `tools/verify-package.ps1`.
+   A component nobody builds is a component that silently stops working in a release.
+5. Record the change in the operation roadmap.

@@ -49,10 +49,11 @@ git submodule update --init --recursive
 | Component | Build | Test / check |
 | --- | --- | --- |
 | Native DLL | `"<VS>\MSBuild\Current\Bin\MSBuild.exe" development\CS2-n1ssan\n1ssan-dll.sln -p:Configuration=Release -p:Platform=x64` | Compiles to `development\CS2-n1ssan\x64\Release\n1ssan-dll.dll` |
+| Rada component | `"<VS>\MSBuild\Current\Bin\MSBuild.exe" development\n1ssan-radar\n1ssan-radar.vcxproj -p:Configuration=Release -p:Platform=x64` (or `release\n1ssan-release.bat radar`) | Compiles to `development\n1ssan-radar\x64\Release\n1ssan-radar.dll`; it reuses the DLL's scanner/offset sources, so build it after changing anything under `development\CS2-n1ssan\src` |
 | Status harness | `supporting\n1ssan-status-tests\build.cmd` | 38 protocol checks; prints `TOTAL: n/n` |
 | Injector | `dotnet build development\n1ssan-injectorv2\n1ssan-injector.csproj -c Release` | — |
 | Launcher | `dotnet build development\n1ssan-launcher\n1ssan-launcher.csproj -c Release` | Run from `bin\Debug\net8.0-windows\` while developing |
-| Bridge + web | `cd development\n1ssan-web-bridge; npx tsc -b; npm run build` | `npm test` (103 checks) |
+| Bridge + web | `cd development\n1ssan-web-bridge; npx tsc -b; npm run build` | `npm test` (177 checks, including the Rada auth and feed suites) |
 | Apex (N1ssan Sync) | `cd development\n1ssan-apex; npm run tauri:build -- --no-bundle` | `cargo test --manifest-path src-tauri\Cargo.toml` (pattern matcher) |
 
 > Apex must be built with the Tauri CLI. A bare `cargo build --release` embeds no
@@ -95,6 +96,8 @@ release\n1ssan-release.bat verify-package   # checks the staged release against 
 | --- | --- |
 | `%LOCALAPPDATA%\n1ssan\configs\` | Armory inventory, equipment, runtime document, loadout profiles, runtime mode |
 | `%LOCALAPPDATA%\n1ssan\status\cs2-<pid>.status` | DLL status record (TEMP fallback) |
+| `%LOCALAPPDATA%\n1ssan\configs\n1ssan-rada.json` | Rada switch: written only by an authenticated Bridge session; absent means Rada is off |
+| `%LOCALAPPDATA%\n1ssan\radar\state-<pid>.json` | Rada observation state document (TEMP fallback); separate from `status\`, so it is never read as a DLL session |
 | `%LOCALAPPDATA%\n1ssan\logs\` | Launcher startup log (DOMINATE) |
 | `development\CS2-n1ssan\x64\Release\n1ssanlogs.md` | Native session log (overwritten each injection) |
 
@@ -104,6 +107,10 @@ release\n1ssan-release.bat verify-package   # checks the staged release against 
   unloads the DLL and the injector reports `E_MODULE_REJECTED`.
 - Only one `n1ssan-dll.dll` may be loaded per process. A second copy installs a second
   FrameStageNotify hook and duplicates inventory writes.
+- `n1ssan-radar.dll` is not a second runtime: it hooks nothing, and n1ssan-dll loads it only when an
+  authenticated Bridge session wrote the Rada switch. Building anything under
+  `development\CS2-n1ssan\src` that Rada reuses (`memory/scanner.cpp`, `config/auto_offsets.cpp`) also
+  requires rebuilding the radar project, or the two components drift apart inside one game process.
 
 ## Known gotchas
 

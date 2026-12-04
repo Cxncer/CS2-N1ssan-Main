@@ -3,6 +3,9 @@
 /release/*
 !/release/n1ssan-release.bat
 
+# Rada component build output
+/development/n1ssan-radar/x64/
+
 # Local scratch
 /FETCH_HEAD
 /git

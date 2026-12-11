@@ -45,6 +45,7 @@
 #include <atomic>
 #include <cctype>
 #include <cmath>
+#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -82,7 +83,34 @@ namespace
     }
 
     std::atomic<bool> g_running{ false };
+    std::atomic<bool> g_workerDone{ true };
     std::thread g_worker;
+
+    /**
+     * Stops the worker and retires its handle.
+     *
+     * The stop request is honoured inside Tick()'s 100 ms cadence, so three
+     * seconds covers a tick that is mid-scan; past that the handle is released
+     * rather than held. Detaching is the last resort: a thread left running
+     * against a module the loader is unmapping faults on its next instruction,
+     * which is how a clean exit used to die in ucrtbase.
+     */
+    void RetireWorker()
+    {
+        g_running.store(false);
+
+        if (!g_worker.joinable())
+            return;
+
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        while (!g_workerDone.load() && std::chrono::steady_clock::now() < deadline)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+        if (g_workerDone.load())
+            g_worker.join();
+        else
+            g_worker.detach();
+    }
 
     /**
      * Releases the worker when the DLL detaches with it still joinable.
@@ -104,8 +132,11 @@ namespace
     {
         ~WorkerRelease()
         {
-            if (g_worker.joinable())
-                g_worker.detach();
+            // Detaching a worker that is still inside Tick() releases this
+            // module's code out from under a running thread: the fault lands on
+            // the next instruction it executes, and the game dies on the way
+            // out. Ask it to stop, give it a bounded moment to leave, then go.
+            RetireWorker();
         }
     } g_workerRelease;
 
@@ -511,6 +542,13 @@ namespace
     // Where m_pszMapName sits in this client build, found once and then reused.
     uintptr_t g_mapNameOffset = 0;
 
+    // Ticks to skip the wide rescan after a miss: the scan walks hundreds of
+    // guarded reads of a half-loaded object, and a level change can repeat the
+    // miss for seconds. Two seconds of skipped ticks is enough for the string
+    // to land, and it keeps the scan off the hot path during a match.
+    int g_mapScanCooldown = 0;
+    constexpr int kMapScanCooldownTicks = 20;
+
     float CurrentTime(uintptr_t globalVars)
     {
         float value = 0.f;
@@ -556,8 +594,16 @@ namespace
 
             // The cached offset is only a shortcut: the level can reallocate the
             // string the field points at, and a game update moves the field. A miss
-            // drops it so the scan below takes over again.
+            // drops it so the scan below takes over again - but not this tick:
+            // the wide scan runs on a cooldown instead of ten times a second.
             g_mapNameOffset = 0;
+            g_mapScanCooldown = kMapScanCooldownTicks;
+        }
+
+        if (g_mapScanCooldown > 0)
+        {
+            --g_mapScanCooldown;
+            return false;
         }
 
         for (uintptr_t offset = 0x40; offset < 0x800; offset += sizeof(uintptr_t))
@@ -570,6 +616,7 @@ namespace
                 continue;
 
             g_mapNameOffset = offset;
+            g_mapScanCooldown = 0;
             Log("[rada] map name field located at global vars +0x%zX\n",
                 static_cast<size_t>(offset));
 
@@ -577,6 +624,9 @@ namespace
             return true;
         }
 
+        // A miss is as likely to repeat as the first: hold the wide scan off
+        // for the cooldown instead of walking the object ten times a second.
+        g_mapScanCooldown = kMapScanCooldownTicks;
         return false;
     }
 
@@ -1090,11 +1140,15 @@ namespace
                         bomb.carriedOwnerIndex = owner & 0x7FFF;
                 }
 
+                // The entity's presence is the carry; the position is a bonus.
+                // Gating the flag on the position read left a bomb carried
+                // through a spawn or a scene-node gap unpublished entirely.
+                bomb.carried = true;
+
                 float x = 0.f;
                 float y = 0.f;
                 if (PositionOf(SceneNodeOf(entity, sceneNodeOffset), x, y))
                 {
-                    bomb.carried = true;
                     bomb.x = x;
                     bomb.y = y;
                     bomb.hasPosition = true;
@@ -1429,7 +1483,7 @@ namespace
     void Worker()
     {
         RadaLog::NoteState("RUNNING", "observation loop active");
-
+        g_workerDone.store(false);
 
         while (g_running.load())
         {
@@ -1438,6 +1492,7 @@ namespace
         }
 
         RadaLog::NoteState("STOPPED", "Rada withdrawn by the Bridge switch");
+        g_workerDone.store(true);
     }
 }
 
@@ -1465,6 +1520,11 @@ extern "C" __declspec(dllexport) uint32_t __cdecl RadaInitialize(const RadaInter
 
     if (g_running.load())
         return static_cast<uint32_t>(RadaInterface::AlreadyRunning);
+
+    // Assigning a std::thread over a joinable one calls std::terminate. A
+    // joinable handle with the flag false can only come from a session that
+    // stopped without joining, so retire it before the handle is replaced.
+    RetireWorker();
 
     g_agent = request->agent;
 
@@ -1497,7 +1557,5 @@ extern "C" __declspec(dllexport) uint32_t __cdecl RadaInitialize(const RadaInter
 
 extern "C" __declspec(dllexport) void __cdecl RadaShutdown()
 {
-    g_running = false;
-    if (g_worker.joinable())
-        g_worker.join();
+    RetireWorker();
 }

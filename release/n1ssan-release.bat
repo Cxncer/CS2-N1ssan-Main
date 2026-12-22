@@ -8,7 +8,7 @@ rem
 rem Release (no target):
 rem   release\n1ssan-release.bat                     prompt (Enter = same version)
 rem   release\n1ssan-release.bat next                bump the patch of VERSION
-rem   release\n1ssan-release.bat Beta.Build.v1.0.5   unattended (CI)
+rem   release\n1ssan-release.bat Beta.Build.v1.0.4   unattended (CI)
 rem
 rem Build / check targets:
 rem   release\n1ssan-release.bat build            build everything, stage, archive
@@ -77,13 +77,13 @@ echo ============================================
 echo  n1ssan release
 echo ============================================
 echo  Current version : %CURRENT_VERSION%
-echo  Format          : Beta.Build.v1.0.5
+echo  Format          : Beta.Build.v1.0.4
 echo.
 echo  Enter        = rebuild %CURRENT_VERSION% as it is
 set "NEXT_PATCH="
 for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "if ('%CURRENT_VERSION%' -match '^(.*\.)(\d+)$') { $matches[1] + ([int]$matches[2] + 1) } else { '%CURRENT_VERSION%' }"`) do set "NEXT_PATCH=%%v"
 if defined NEXT_PATCH echo  next         = %NEXT_PATCH%  (bump patch)
-echo  Beta.Build.v1.0.5 = a new build version you type yourself
+echo  Beta.Build.v1.0.4 = a new build version you type yourself
 echo.
 set "NEW_VERSION="
 set /p "NEW_VERSION=New build version: "

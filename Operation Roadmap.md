@@ -1178,6 +1178,7 @@ Solid Safe House remains the preserved development baseline.
 
 ## Release History
 
+- **Beta.Build.v1.0.5** - 2026-12-22 | archive `n1ssan-Beta.Build.v1.0.5-win64.zip` | main `52382f693970` dll `c594208c4f3f` injector `8098ac445be5` launcher `092221f215c4` bridge `c0f0c2df3045`
 - **Beta.Build.v1.0.4** - 2026-12-22 | archive `n1ssan-Beta.Build.v1.0.4-win64.zip` | main `da0aaab27190` dll `c594208c4f3f` injector `8098ac445be5` launcher `092221f215c4` bridge `c0f0c2df3045`
 - **Beta.Build.v1.0.3** - 2026-12-22 | archive `n1ssan-Beta.Build.v1.0.3-win64.zip` | main `e7e899ed1d79` dll `bd66ae54fa1b` injector `8098ac445be5` launcher `568ede3c0902` bridge `c0f0c2df3045`
 - **Beta.Build.v1.0.1** - 2026-11-27 | archive `n1ssan-Beta.Build.v1.0.1-win64.zip` | main `7b2fed6e28ad` dll `ac40096d3862` injector `4d8b0015263e` launcher `568ede3c0902` bridge `feeee3164e98`

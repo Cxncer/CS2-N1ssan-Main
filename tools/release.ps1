@@ -65,7 +65,15 @@ foreach ($relative in $artifactNames) {
     }
 
     $file = Get-Item $path
-    $hash = (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    $hashStream = [System.IO.File]::OpenRead($path)
+    $hashAlgorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hash = ([BitConverter]::ToString($hashAlgorithm.ComputeHash($hashStream)) -replace '-', '').ToLowerInvariant()
+    }
+    finally {
+        $hashAlgorithm.Dispose()
+        $hashStream.Dispose()
+    }
     $artifacts += [ordered]@{
         path   = ($relative -replace '\\', '/')
         bytes  = $file.Length

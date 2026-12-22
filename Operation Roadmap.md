@@ -1,4 +1,4 @@
-# n1ssan — Operation Roadmap
+﻿# n1ssan â€” Operation Roadmap
 
 Project: n1ssan
 Baseline: Solid Safe House
@@ -16,7 +16,7 @@ Purpose: Record approved operations, verified implementation, outstanding work, 
 
 ---
 
-## Operation 00 — Workspace Migration
+## Operation 00 â€” Workspace Migration
 
 **Status: COMPLETE**
 
@@ -40,7 +40,7 @@ The Solid Safe House branches are the designated project baseline. Previous GitH
 
 ---
 
-## Operation 01 — Overdrive
+## Operation 01 â€” Overdrive
 
 **Status: COMPLETE**
 
@@ -74,7 +74,7 @@ Establish DOMINATE as the desktop execution and communication layer connecting t
 
 ---
 
-## Operation 02 — Armory
+## Operation 02 â€” Armory
 
 **Status: COMPLETE**
 
@@ -127,7 +127,7 @@ The integration simulator validates local document hand-off only; it does not at
 
 ---
 
-## Operation 03 — Obsidian
+## Operation 03 â€” Obsidian
 
 **Status: COMPLETE**
 
@@ -163,7 +163,7 @@ A cohesive interface with reusable components and consistent behavior across the
 
 ---
 
-## Operation 04 — Stormwatch
+## Operation 04 â€” Stormwatch
 
 **Status: IMPLEMENTED**
 
@@ -228,7 +228,7 @@ The cleanup objectives were completed and the existing user data and active Load
 
 ---
 
-## Operation 05 — Reforge
+## Operation 05 â€” Reforge
 
 **Status: IMPLEMENTED**
 
@@ -253,7 +253,7 @@ Standardize and validate integration contracts across all n1ssan components.
 ### Delivered in this pass
 
 - [x] All component contracts documented in one maintained reference: `contracts.md` (armory inventory, equipment, loadout runtime projection, loadout profiles, integration snapshot, runtime mode, DLL status record, injector outcome, Bridge HTTP API).
-- [x] Versioning and migration rules defined for every persisted document: additive-only changes, readers accept known versions and reject newer ones, migrations must preserve user data (see `contracts.md` Â§10).
+- [x] Versioning and migration rules defined for every persisted document: additive-only changes, readers accept known versions and reject newer ones, migrations must preserve user data (see `contracts.md` Ã‚Â§10).
 - [x] Failure-taxonomy contract established across the DLL, injector, launcher, Bridge, and UI (`failure-taxonomy.md`), including the protocol 2 status record and the `/diagnostics` document.
 - [x] Complete automated suite run and recorded (2026-11-13): Web Bridge `tsc -b` clean, `npm run build` clean, `npm test` 100/100, status harness 38/38, native DLL x64 Release build clean, launcher and injector `dotnet build` clean.
 - [x] API verification performed live: `/health` and `/diagnostics` served on a loopback test port, with a real stale status record correctly classified as `STALE` / `W_STATUS_STALE`.
@@ -271,7 +271,7 @@ The schema-v3 integration snapshot and simulator establish a local contract-vali
 
 ---
 
-## Operation 06 — Atlas
+## Operation 06 â€” Atlas
 
 **Status: COMPLETE**
 
@@ -292,7 +292,7 @@ Standardize development, repository management, build processes, and release wor
 
 ### Delivered in Operation Atlas
 
-- [x] Standardized build and release procedure: `release\n1ssan-release.bat build` builds all four runtime components in a fixed order (native DLL → injector → launcher → Bridge + web bundle), stages the packaged layout, and gains a `verify` target that runs every build and test without packaging.
+- [x] Standardized build and release procedure: `release\n1ssan-release.bat build` builds all four runtime components in a fixed order (native DLL â†’ injector â†’ launcher â†’ Bridge + web bundle), stages the packaged layout, and gains a `verify` target that runs every build and test without packaging.
 - [x] Versioning and artifact naming: `VERSION` holds `MAJOR.MINOR.PATCH` with bump rules in `RELEASE.md`; the archive is `n1ssan-<version>-win64.zip` next to the staged `release\n1ssan` folder.
 - [x] Reproducible release packaging: `tools\release.ps1` writes `manifest.json` with the main and component commit IDs, contract versions in force, build time, and the size and SHA-256 of every runtime artifact, then creates the versioned archive.
 - [x] Release compatibility rules: `contracts.md` and `RELEASE.md` define the contract versions a release must agree on (status protocol 2, armory schema 1, runtime document 2, integration snapshot 3, loadout profiles 1) and the same-commit-set rule.
@@ -311,7 +311,7 @@ Standardize development, repository management, build processes, and release wor
 
 ---
 
-## Operation 07 — Apex
+## Operation 07 â€” Apex
 
 **Status: IMPLEMENTED**
 
@@ -348,8 +348,8 @@ Implementation stack: **Tauri** (Rust backend plus React/Tailwind frontend), so 
 
 ### Apex application work
 
-- [x] Create the Apex workspace (`development/n1ssan-apex`): Tauri 2 shell, React/TypeScript frontend, Tailwind, the compact 250×250 N1ssan Sync window with the liquid progress layer, offset result list, and the Find Offset / Update Offset actions.
-- [x] Offset dataset contract: `offsets.json` schema version 1 (dataset name, version, update timestamp, and one entry per signature with module, pattern, displacement offset, and last resolved RVA), documented in `contracts.md` §9.
+- [x] Create the Apex workspace (`development/n1ssan-apex`): Tauri 2 shell, React/TypeScript frontend, Tailwind, the compact 250Ã—250 N1ssan Sync window with the liquid progress layer, offset result list, and the Find Offset / Update Offset actions.
+- [x] Offset dataset contract: `offsets.json` schema version 1 (dataset name, version, update timestamp, and one entry per signature with module, pattern, displacement offset, and last resolved RVA), documented in `contracts.md` Â§9.
 - [x] Ship the dataset with the release: `release\n1ssan-release.bat` stages `apex\n1ssan-apex.exe` and `offsets.json` into `release\n1ssan`, `tools/release.ps1` records both artifact hashes, and `tools/verify-package.ps1` checks presence, schema version, dataset name, unique entry names, and hexadecimal patterns.
 - [x] Live scanning in Rust: open `cs2.exe`, locate `client.dll` through the module snapshot, read the module, scan each pattern, resolve the `rel32`, and report per-entry `match` / `moved` / `missing` / `new` with the found and stored RVA. Read-only: Apex never writes to the game process. Verified against a live CS2 session on 2026-11-13.
 - [x] Apply workflow: rewrite the dataset with the discovered RVAs, bump the dataset version and timestamp, keep a backup of the previous file, and report exactly which entries changed. Applying requires a completed scan, so nothing is written speculatively. Verified against a live CS2 session on 2026-11-13.
@@ -358,7 +358,7 @@ Implementation stack: **Tauri** (Rust backend plus React/Tailwind frontend), so 
 - [x] Version badge: the Apex window shows the release version from the same `VERSION` file, like Armory and Loadout.
 - [x] Fetch workflow: `apex_fetch` reads a configured source (`N1SSAN_APEX_SOURCE`, or `%LOCALAPPDATA%\n1ssan\configs\apex-source.json` with `url`/`file`), validates the document as this dataset schema before replacing the current file, keeps a `.bak`, and clears the in-memory scan so findings from one file can never be applied to another. No endpoint is shipped with the project; the operator supplies one. HTTP uses the Windows `curl.exe`, so Apex gains no TLS dependency.
 - [x] Validate discovered offsets against the live runtime and report confidence, so unverified findings cannot silently reach a release.
-- [x] Failure classification: `E_APEX_FETCH` added to `failure-taxonomy.md` alongside the existing Apex codes, and `contracts.md` §9 records `confidence`, `verifiedAt`, and the fetch source rules.
+- [x] Failure classification: `E_APEX_FETCH` added to `failure-taxonomy.md` alongside the existing Apex codes, and `contracts.md` Â§9 records `confidence`, `verifiedAt`, and the fetch source rules.
 
 ### Completion criteria
 
@@ -366,9 +366,9 @@ A repeatable discovery and validation workflow with explicit failure reporting a
 
 ---
 
-## Operation 08 — Casket & Detach
+## Operation 08 â€” Casket & Detach
 
-**Status: WITHDRAWN in v6.10** — the Armory-side container model and the detach
+**Status: WITHDRAWN in v6.10** â€” the Armory-side container model and the detach
 button were deleted at the user's request; the Tools tab now adds Lootline's own
 tool items instead (see `### v6.10`). The history below is kept as the record of
 what existed and what replaced it.
@@ -638,7 +638,7 @@ an owned item without consuming a tool, and holding items inside a Storage Unit.
   frames). The 2026-11-25 00:58 log's worst frame was the overlay's own first
   compose (`[fps-overlay] pill compose took 624 ms`, 639 ms frame); with the
   static pill only value changes recompose.
-### v6.6 — the Lootline comparison (charm path, stalls)
+### v6.6 â€” the Lootline comparison (charm path, stalls)
 
 Source read: `E:\CS2\Lootline\Lootline_v1.5.5_source_[unknowncheats.me]_\Lootline`
 (`skinchanger.cpp`, `skin_application.cpp`, `knife_animation.cpp`, `entity_scan.h`,
@@ -654,7 +654,7 @@ What Lootline does differently, and what changed here to match it:
   name the slot (`(handle & 0x7FFF) == index`, `entity_scan.h`), so a cleared slot
   cannot hand back an entity that was already removed. This runtime removed inside
   the loop it was walking, with no handle/index check, and the 2026-11-25 logs are
-  the result: entity `0x…392E000` removed at index 16446, then 17338, then 16890.
+  the result: entity `0xâ€¦392E000` removed at index 16446, then 17338, then 16890.
   `entities.cpp` now has Lootline's shape - `CollectKeychainsOn` (snapshot,
   handle/index validated, 16 entries) - and `RemoveKeychainsOn` works down the
   snapshot. The session-wide removal history that stood in for this is gone.
@@ -686,7 +686,7 @@ What Lootline does differently, and what changed here to match it:
 - [x] DLL version `Debug.v6.6` (Release x64, in place, 597,504 bytes, symbols
   archived as `pdb/n1ssan-dll-v6.6.pdb`). MSBuild Release x64 exit 0.
 
-### v6.6, second pass — whole-project recheck against Lootline
+### v6.6, second pass â€” whole-project recheck against Lootline
 
 - [x] Bug found by that recheck: `offsets.cpp` asked the schema for
   `C_EconItemView::m_bRestoreCustomMaterial`, a field that does not exist. The
@@ -740,7 +740,7 @@ Not copied, with the reason:
   They are the only two features here with no Lootline counterpart to compare
   against, and they are the first thing to disable if a render-path crash recurs.
 
-### v6.7 — the 2026-11-25 crashes, and the whole apply path against Lootline
+### v6.7 â€” the 2026-11-25 crashes, and the whole apply path against Lootline
 
 Evidence read before any change: `x64/Release/n1ssan-crash-20261125-114342-13400.dmp`
 and its log. The fault is `animationsystem.dll+0x44871D`, a read of `null+0x18`,
@@ -806,7 +806,7 @@ Changes made:
   at once`, `Debug.v6.7` present; `HUD SetModel`, `glove paint request freed`,
   `EnsureGloveModel` gone.
 
-### v6.8 — the stage-7 order, exactly as Lootline has it
+### v6.8 â€” the stage-7 order, exactly as Lootline has it
 
 v6.7 moved the pass to stage 7 but left it after `g_origFsn`. Lootline's order in
 `hooks.cpp` is: `FRAME_NET_UPDATE_END` -> `SkinChanger::Run()` -> `original(...)` ->
@@ -842,7 +842,7 @@ Why it is safe, and what was needed to get there:
   installed`, `no hold, applying at once` present; `HUD SetModel` and
   `glove paint request freed` gone.
 
-### v6.9 — the 2026-11-25 22:01 crash, and the attribute vector that pointed at -1
+### v6.9 â€” the 2026-11-25 22:01 crash, and the attribute vector that pointed at -1
 
 Session: `Beta.Build.v1.0.1.Debug.v6.8`, PID 9724, crash at 22:01:09. Its log was
 kept as `n1ssanlogs.crash-20261125-220112.md`, its dump is
@@ -872,7 +872,7 @@ after the last respawn.
   next line is `[attach] item 9DB0FB01A719B781 did not read back its saved
   attachments: stickers=0 charm=none; retrying`.
 - Resolving `+0x18484` without a debugger: `dumpbin /disasm` of the shipped DLL,
-  then the nearest symbol above that RVA — `?Read@Attachments@@YA_NPEAXAEAUSet@1@@Z`,
+  then the nearest symbol above that RVA â€” `?Read@Attachments@@YA_NPEAXAEAUSet@1@@Z`,
   i.e. `Attachments::Read`. The instruction is
   `movzx eax, word ptr [r10+rdx*8+30h]` (stride 0x48, `defIndex` at +0x30). The
   logged access `0x2F` is `-1 + 0x30`: **the vector's data pointer was
@@ -883,12 +883,12 @@ after the last respawn.
 
 Changes:
 
-- [x] `attachments.cpp`: `AttributeArrayUsable()` — size bounded by
+- [x] `attachments.cpp`: `AttributeArrayUsable()` â€” size bounded by
   `MAX_ATTRIBUTES`, and for a non-empty vector the data pointer must be at least
   `0x10000`, at most `0x00007FFFFFFEFFFF` and 8-byte aligned. Used by `Read` and
   by the three in-place writers (`SetCharmIdInPlace`, `ClearCharmOnVector`,
   `StripNetworkedCharmAndStatTrak`). A rejected non-empty vector now logs
-  `[attach] attribute vector rejected: size=… data=…` (debug log).
+  `[attach] attribute vector rejected: size=â€¦ data=â€¦` (debug log).
 - [x] `log.cpp`: the fault-register line now includes r8-r15, rbx, rsi and rdi.
   Recovering r10 cost a full disassembly round-trip today; it is now in the log.
 - [x] DLL version `Debug.v6.9`, MSBuild Release x64 exit 0, no warnings, symbols
@@ -900,7 +900,7 @@ Changes:
 
 Also worth recording from that session: `[charm-pass] ... addon slots: ...
 2=0x1A19019A:end_of_match_lineup_end` resolves to a real CS2 HUD-model addon
-entity, so the dictionary walk is not reading pure garbage — but neighbouring
+entity, so the dictionary walk is not reading pure garbage â€” but neighbouring
 slots hold `0x3F800000` (1.0f) and `0x0000001D` where a handle belongs. The
 entry stride / handle offset (0x10 / +0x0C) is therefore not uniformly right, and
 the "no keychain addon removed" result cannot be trusted until it is.
@@ -920,7 +920,7 @@ Charm detachment and the Storage Unit (the "Tools tab"):
   faux-id item store underneath them, not three hooks. Not done, and no longer
   hidden behind a menu tab this runtime does not have.
 
-### v6.10 — Operation 08 withdrawn, and Lootline's Tools tab copied over
+### v6.10 â€” Operation 08 withdrawn, and Lootline's Tools tab copied over
 
 The user: *"Delete both Storage Unit and Detachment logics we have, port over
 Lootline's tool directly and add another tab in Add to Inventory. for Tools: add
@@ -978,7 +978,7 @@ both to Tools tab. No guess, no hybrid version, completely Lootline's."*
   panel does; a tool never merges into a stack, so two units keep their two
   names.
 - `kind: 'tool'` projects as one plain item of its own `definitionIndex`: no
-  attributes beyond the two Lootline sets — a named Storage Unit's modification
+  attributes beyond the two Lootline sets â€” a named Storage Unit's modification
   date (the instance's `createdAt`, in seconds) and a pack's `itemsCount: 3`.
 - The native reader takes `modificationDate` and passes it to
   `LootSOCache::SetCasketInfo` for a retained unit, so a rename reaches the date
@@ -1021,8 +1021,8 @@ previews in Armory"):** two separate defects, both mine.
 2. *No previews for the tools.* `toolsCatalogue` shipped no `image`, and both
    cards render `<img src="">`, so the two tool items sat in the Armory as broken
    tiles (verified in the running page: 168 cards, 248 images, exactly 2 broken,
-   both tools). Four icons were drawn as SVG in `public/tools/` — a stack of
-   crates, a tag, a StatTrak swap ring and a charm with a broken link — and each
+   both tools). Four icons were drawn as SVG in `public/tools/` â€” a stack of
+   crates, a tag, a StatTrak swap ring and a charm with a broken link â€” and each
    tool card now names its own file. Re-checked in the page: 0 broken, 0 empty
    `src`, and the Add-to-Inventory Tools tab draws all four cards with their
    icons (Storage Unit, Name Tag, StatTrak Swap Tool, Charm Detachment Pack).
@@ -1049,10 +1049,10 @@ have not been seen.
 
 - [ ] In game: detaching a charm removes it from an applied weapon on the next pass
   and leaves the charm item in the inventory. v6.6 changes when and how that
-  happens; it has not been seen in game. What the next log says: `[charm] gun=…
+  happens; it has not been seen in game. What the next log says: `[charm] gun=â€¦
   charm off: attribute cleared=N, M module(s) removed`, at most one `[charm]`
   line per second per gun, and only while that gun is in your hands. A charm that
-  stays on screen reads `[charm] gun=… wanted=0 hanging=1 first=…: repairing`
+  stays on screen reads `[charm] gun=â€¦ wanted=0 hanging=1 first=â€¦: repairing`
   once a second until the cap - that would mean CS2's `AddKeyChainEntity` no
   longer takes a charm off when the attribute is zero.
 - [ ] In game: the stall and the ping. The per-pass entity walks are gone
@@ -1125,7 +1125,7 @@ have not been seen.
 
 ## Current Priority
 
-**Operation 07 — Apex**
+**Operation 07 â€” Apex**
 
 Operations 00 through 03 are accepted as complete. Armory's in-game acceptance was verified by the user on 2026-11-13. Stormwatch and Reforge are implemented: diagnostics are consolidated behind one document and one failure taxonomy, every contract is documented, and the full automated suite was run and recorded. Their remaining items are live-session validation, not unresolved design.
 
@@ -1135,9 +1135,9 @@ Apex is code-complete and has been run against the live game. On 2026-11-13, wit
 
 The next priorities are:
 
-1. **Apex live confirmation** — re-scan after the next CS2 update to confirm the confidence classes against the real module, and point Apex at the real definition source.
-2. **Follow-up validation** — repeat the in-game acceptance pass across T/CT and restarts; verify packaged runtime paths.
-3. **Remaining state polish** — align loading, empty, error, and success states across both workspaces; the shared visual language itself is now in place.
+1. **Apex live confirmation** â€” re-scan after the next CS2 update to confirm the confidence classes against the real module, and point Apex at the real definition source.
+2. **Follow-up validation** â€” repeat the in-game acceptance pass across T/CT and restarts; verify packaged runtime paths.
+3. **Remaining state polish** â€” align loading, empty, error, and success states across both workspaces; the shared visual language itself is now in place.
 
 Any future hardening or polish can be tracked as follow-up work without reopening completed operations unless scope materially changes.
 
@@ -1145,7 +1145,7 @@ Solid Safe House remains the preserved development baseline.
 
 ---
 
-## Audit Notes — 2026-11-11
+## Audit Notes â€” 2026-11-11
 
 - Audited the main repository and the Solid Safe House component branches for the launcher, injector v2, native DLL, Web Bridge, and gloves component.
 - Confirmed the five submodule entries in the main repository's `.gitmodules`.
@@ -1157,7 +1157,7 @@ Solid Safe House remains the preserved development baseline.
 
 ---
 
-## Audit Notes — 2026-11-13
+## Audit Notes â€” 2026-11-13
 
 - User verified in game that the apply pass no longer crashes CS2 and that AWP/M4A4 no longer render a second charm; the same session confirmed the web surfaces behave correctly. Armory is accepted as COMPLETE on that evidence.
 - Status record contract advanced to protocol 2 (trailing `code=`), accepted by the launcher, injector watcher, Bridge, and the status harness; protocol 1 records remain readable.
@@ -1168,7 +1168,7 @@ Solid Safe House remains the preserved development baseline.
 - Operation Atlas completed: `VERSION` 3.0.0, a single release script with `verify`, `tools\release.ps1`, and the environment/release/contribution references. Release 3.0.0 was built and archived as `release\n1ssan-3.0.0-win64.zip`, with `release\n1ssan\manifest.json` recording the component commits, contract versions, and artifact hashes.
 - Baseline pushed on 2026-11-13: main `solid-safe-house` plus every component's Solid Safe House branch (`solid-safe-house-dll`, `-injectorv2`, `-launcher`, `-bridge`). Submodule pointers match the pushed commits.
 
-## Audit Notes — 2026-11-13 (workspace pass)
+## Audit Notes â€” 2026-11-13 (workspace pass)
 
 - Apex icon set regenerated from the project brand glyph: `src-tauri/icons` now carries consistent 32/64/128/256/512 PNGs plus a multi-frame `icon.ico` (the previous `.ico` was still the Tauri default while the PNGs were already rebranded).
 - Build scripts consolidated: `n1ssan-build.bat` was removed and its build driver folded into `release\n1ssan-release.bat`, which resolves the workspace root from its own folder and keeps the `build` / `verify` / `verify-package` / per-component targets. `.gitignore` keeps the script tracked while release output stays ignored.
@@ -1178,6 +1178,7 @@ Solid Safe House remains the preserved development baseline.
 
 ## Release History
 
+- **Beta.Build.v1.0.4** - 2026-12-22 | archive `n1ssan-Beta.Build.v1.0.4-win64.zip` | main `da0aaab27190` dll `c594208c4f3f` injector `8098ac445be5` launcher `092221f215c4` bridge `c0f0c2df3045`
 - **Beta.Build.v1.0.3** - 2026-12-22 | archive `n1ssan-Beta.Build.v1.0.3-win64.zip` | main `e7e899ed1d79` dll `bd66ae54fa1b` injector `8098ac445be5` launcher `568ede3c0902` bridge `c0f0c2df3045`
 - **Beta.Build.v1.0.1** - 2026-11-27 | archive `n1ssan-Beta.Build.v1.0.1-win64.zip` | main `7b2fed6e28ad` dll `ac40096d3862` injector `4d8b0015263e` launcher `568ede3c0902` bridge `feeee3164e98`
 - **Beta.Build.v1.0.2** - 2026-11-15 | archive `n1ssan-Beta.Build.v1.0.2-win64.zip` | main `54f1779989f7` dll `2e70165f8de1` injector `eb884d1d9271` launcher `95b4050a7204` bridge `ce65fd9993b7`
@@ -1401,7 +1402,7 @@ installed file was checked for `Debug.v6.13` (and the absence of `Debug.v6.11`),
 
 The v6.13 log named both causes; neither is in the tool hooks' own logic.
 
-- **The pack click never reached the tools module.** `[use-tool] hook-entry` ×3
+- **The pack click never reached the tools module.** `[use-tool] hook-entry` Ã—3
   with `mode=2` and no `[tools]` lines: `QueueUseTool` refused every request
   with an empty item id *before* `Tools::HandleUseTool`. Lootline takes the
   pack as `UseTool(tool, "")` (`unboxer.cpp:8956` "our StatTrak Swap Tool /
@@ -1728,7 +1729,7 @@ Steam network" popup. Two bugs made that state possible:
 
 1. **A junk name got the unit its modification date.** v7.7's `ReadCustomName`
    took whatever was at `item + EIV_CustomName` as a label; the real value was
-   binary (`"BA..."` in the log). Because it was non-empty, the date
+   binary (`"Â‹BA..."` in the log). Because it was non-empty, the date
    was stamped - and a date is exactly what makes CS2 offer "put in". So CS2
    offered a transaction the tools loop then refused.
 2. **Two different truths for the label.** The date stamp used the item's name,
@@ -1860,10 +1861,10 @@ If the read-back is still empty while the write reports success, the view the
 inventory hands out is not the one the card is drawn from and the next step is
 the "custom name" attribute (Lootline `SetName` -> `SetAttributeText`), which
 needs the string attribute setter this runtime does not have yet.
-## v7.11 — a detached charm comes back, tool artwork, Souvenirs
+## v7.11 â€” a detached charm comes back, tool artwork, Souvenirs
 
 **Reported:** "after detaching, the charm disappears. It should be available to
-use for another weapon" · "use those [four PNGs] as preview" for the Tools cards.
+use for another weapon" Â· "use those [four PNGs] as preview" for the Tools cards.
 
 1. **The charm was spent by the apply, not by the detach.** `ApplyCharm` removed
    the charm item from the cache and told the Bridge to consume the profile
@@ -1905,7 +1906,7 @@ bridge/armory.test.ts` 28/28 pass, `dist/tools/` carries the four PNGs.
 a detach: `[tools] charm <kit> taken off <id> locally (charm item back in the
 inventory): inventory told, popup told, <n> detachment(s) left`.
 
-## v7.12 — Armory items keep the top of CS2's inventory, newest first
+## v7.12 â€” Armory items keep the top of CS2's inventory, newest first
 
 **Reported:** "Armory items should always be on top of CS2's inventory page and
 new items should be added accordingly."
@@ -2675,7 +2676,7 @@ during a match."
   a change made **during a match** is held and applied when the match ends,
   because opening and closing P2P sessions while CS2 holds live connections is
   the state `networksystem.dll+0x4C5B4` was faulting on. The older
-  `n1ssan-online.json` (`{"enabled": …}`) still answers when the Bridge has no
+  `n1ssan-online.json` (`{"enabled": â€¦}`) still answers when the Bridge has no
   Online key; a missing file in both still means on.
 - **Not touched:** the `crate_unlock` (1007) dispatch, whose log line still
   says `CS2 handled it = no`, and `ArmoryMainThreadTick`'s 20 s settle. If the
@@ -2749,7 +2750,7 @@ them.
   the two disagreed.
 - **The pairs are held by instance id now.** New `g_storedInstances`
   (`instance -> unit instance`) is the durable truth and is what is saved:
-  `{"itemInstance": "…", "unitInstance": "…"}`. An instance keeps its id for
+  `{"itemInstance": "â€¦", "unitInstance": "â€¦"}`. An instance keeps its id for
   ever, so a restart reads back exactly what was written.
 - **Older files still load.** The numeric form is read into `g_storedLegacy` and
   resolved through the projection on the next adoption - `FindManaged` first,
@@ -2846,8 +2847,8 @@ compiled-but-unlinked fixes; no source beyond the stamp changed.
   `dll/n1ssan-radar.dll`, checks it is x64, and replaced "exactly one n1ssan runtime" with an
   allow-list of the two known components - a planted `n1ssan-gloves.dll` still fails. `tools/release.ps1`
   records it as a hashed artifact. All three directions were exercised against an unpacked archive:
-  staged → `PACKAGE VERIFY OK`; component removed → FAIL on `present dll\n1ssan-radar.dll`; stale companion
-  added → FAIL on the component check.
+  staged â†’ `PACKAGE VERIFY OK`; component removed â†’ FAIL on `present dll\n1ssan-radar.dll`; stale companion
+  added â†’ FAIL on the component check.
 - **The injector knows about the component and never requires it.** One advisory line after MinHook
   (`Rada: ready` / `present but not a usable x64 DLL` / `component not installed`) that cannot set an exit
   code, because Rada is administrator-only and a player with no interest in hosting must keep getting a normal
@@ -2855,14 +2856,14 @@ compiled-but-unlinked fixes; no source beyond the stamp changed.
   injected" would otherwise be satisfied by an observation module that hooks nothing, which could skip the DLL a
   player actually needs or pass module verification with no runtime loaded at all. The exact-name half of every
   call site still covers the real runtime.
-- **Contracts and docs.** `contracts.md` gained §10 `/radar/*` endpoint rows and a new §11 (switch file,
+- **Contracts and docs.** `contracts.md` gained Â§10 `/radar/*` endpoint rows and a new Â§11 (switch file,
   `state-<pid>.json`, `radar-<pid>.status`, omitted-instead-of-zero field behaviour, and the note that the interface
   struct's size check **is** this contract's versioning); its change checklist gained the packaging step.
   `RELEASE.md` (artifacts tree, the never-add-companion-DLL paragraph now names why Rada is exempt, compatibility
   table row), `DEVELOPMENT.md` (component build row, runtime paths, "not a second runtime" gotcha), and
   `Project Structure.md`. Stale test counts corrected to 177.
 
-- Build: `dotnet build development\n1ssan-injectorv2\n1ssan-injector.csproj -c Release` → 0 warnings / 0 errors (output
+- Build: `dotnet build development\n1ssan-injectorv2\n1ssan-injector.csproj -c Release` â†’ 0 warnings / 0 errors (output
   postdates all three edited sources, so the new code really compiled). Bridge `npm test` 177/177. Both native
   projects still link clean at Release|x64; **no native source changed this round**, only tooling and docs.
 - Verified: package verification in the three directions above, against an unpacked

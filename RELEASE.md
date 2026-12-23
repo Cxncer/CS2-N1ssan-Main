@@ -44,10 +44,9 @@ A release build produces one staged folder and one archive:
 release/
   n1ssan/                         staged runtime layout
     n1ssan-launcher.exe           single-file, self-contained (DOMINATE)
-    n1ssan-apex.exe               N1ssan Sync
     assets/icons/                 launcher window art
     data/manifest.json            build manifest: commits, contracts, artifact hashes
-    data/offsets.json             signature/offset dataset Apex checks and rewrites
+    data/offsets.json             offset dataset the launcher checks and rewrites
     dll/n1ssan-dll.dll
     dll/MinHook.x64.dll
     dll/n1ssan-radar.dll          Rada observation component (administrator-only)
@@ -62,7 +61,7 @@ release/
   n1ssan-<version>-win64.zip      the same folder, compressed
 ```
 
-Only the two executables sit at the package root — everything they need is in a
+Only the launcher executable sits at the package root — everything it needs is in a
 folder — and `verify-package` fails the build if a stray file appears there. The
 launcher is published as a single-file executable for that reason;
 `AppContext.BaseDirectory` still resolves to the folder holding the exe, so its

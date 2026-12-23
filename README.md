@@ -24,7 +24,7 @@
 
   **A modular Counter-Strike 2 inventory ecosystem.**
 
-  Inventory ownership, loadout management, native runtime integration, and desktop orchestration — built as one connected system.
+  Inventory ownership, loadout management, native runtime integration, and desktop orchestration — built as one connected system. The DOMINATE launcher also checks and updates the CS2 offsets by itself.
 
   [Overview](#-overview) · [Features](#-the-ecosystem) · [Instructions](#instructions) · [Documentation](#-documentation)
 
@@ -56,8 +56,8 @@ The main workspace brings together a desktop launcher, native runtime, local web
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3><img src="https://api.iconify.design/lucide/monitor.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> DOMINATE</h3>
-      <p>Windows desktop launcher coordinating game detection, Bridge startup, injection, and runtime readiness.</p>
+      <h3><img src="https://api.iconify.design/lucide/monitor.svg?color=%2300ff88" width="18" height="18" alt="" absmiddle"> DOMINATE</h3>
+      <p>Windows desktop launcher that finds the game, starts the Bridge, injects the runtime, and tells you when everything is ready.</p>
     </td>
     <td width="50%" valign="top">
       <h3><img src="https://api.iconify.design/lucide/globe.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Web Bridge &amp; Obsidian</h3>
@@ -70,8 +70,8 @@ The main workspace brings together a desktop launcher, native runtime, local web
       <p>Unified diagnostics for launcher, loader, Bridge, and native runtime health.</p>
     </td>
     <td width="50%" valign="top">
-      <h3><img src="https://api.iconify.design/lucide/satellite.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Apex / N1ssan Sync</h3>
-      <p>Tauri desktop utility for live signature scanning and versioned offset dataset maintenance.</p>
+      <h3><img src="https://api.iconify.design/lucide/satellite.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Offset Checker &amp; Updater</h3>
+      <p>Built into the DOMINATE launcher. It compares the offsets with the running game, shows what changed after a CS2 update, and writes the new values with one click.</p>
     </td>
   </tr>
 </table>
@@ -85,7 +85,9 @@ The main workspace brings together a desktop launcher, native runtime, local web
 | Injector v2 | [n1ssan-injectorv2](https://github.com/Cxncer/n1ssan-injectorv2) | Native DLL loading |
 | Native runtime | [CS2-n1ssan](https://github.com/Cxncer/CS2-n1ssan) | CS2 integration and inventory application |
 | Web Bridge | [n1ssan-web-bridge](https://github.com/Cxncer/n1ssan-web-bridge) | Local API and web interfaces |
-| Apex / N1ssan Sync | `development/n1ssan-apex` | Signature and offset maintenance utility |
+| Offset Checker & Updater | Inside [n1ssan-launcher](https://github.com/Cxncer/n1ssan-launcher) | Built-in offset check and update in DOMINATE |
+
+> `development/n1ssan-apex` (the old N1ssan Sync app) stays in the project folder for reference only. It is not built, checked, or shipped. The launcher now does its job.
 
 ## <img src="https://api.iconify.design/lucide/workflow.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> System Flow
 
@@ -106,15 +108,17 @@ Obsidian Interface
 Armory Inventory  ↔  Loadout Profiles
 ```
 
-DOMINATE coordinates game detection, Bridge startup, and injection. The injector loads the native runtime, which works alongside the local Web Bridge. Obsidian provides the interface for managing owned items through Armory and configuring equipment through Loadout. Stormwatch monitors component health.
+DOMINATE finds the game, starts the Bridge, and injects the runtime. Before injection it also checks the CS2 offsets. If the game updated and an offset moved, the launcher shows the missing offsets and offers an **UPDATE OFFSETS** button. The injector loads the native runtime, which works with the local Web Bridge. Obsidian is the interface for Armory and Loadout. Stormwatch shows the health of each part.
 
 ## <img src="https://api.iconify.design/lucide/list-ordered.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Instructions
 
 1. Launch **Counter-Strike 2** and wait for the main menu to appear.
-2. Launch `n1ssan-launcher.exe` and wait for injection to finish.
-3. Click **DOMINATE** once it lights up.
-4. Choose your desired mode.
-5. Configure your **Inventory / Loadout** system.
+2. Launch `n1ssan-launcher.exe`. The welcome window shows **Checking for offsets**.
+3. If the launcher finds missing offsets, click **UPDATE OFFSETS**. This takes a few seconds.
+4. Wait for injection to finish. The launcher shows each part as ready.
+5. Click **DOMINATE** once it lights up.
+6. Choose **Armory** or **Loadout**.
+7. Set up your inventory or loadout.
 
 
 
@@ -123,7 +127,7 @@ DOMINATE coordinates game detection, Bridge startup, and injection. The injector
 - **User data is protected.** Revision checks, backup and recovery paths, and data outside release packages help protect local inventory and configuration.
 - **Runtime health is explicit.** Stale or unknown states are never reported as ready.
 - **Builds are not acceptance tests.** Integration checks validate document compatibility; live in-game behavior requires separate verification.
-- **Offset updates are controlled.** Apex scans the running game read-only; applying updates versions the dataset and preserves a backup.
+- **Offset updates are safe.** The launcher only reads the running game. It never writes to the game. Each update keeps a backup of the old offsets and stamps a new dataset version.
 
 ## <img src="https://api.iconify.design/lucide/book-open.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Documentation
 
@@ -140,6 +144,17 @@ DOMINATE coordinates game detection, Bridge startup, and injection. The injector
 ## <img src="https://api.iconify.design/lucide/package.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Releases
 
 The workspace version is tracked in [`VERSION`](VERSION). The current recorded version is **Beta.Build.v1.0.4**.
+
+What is new in **Beta.Build.v1.0.4**:
+
+- **Offsets are checked in the launcher.** No extra app is needed. DOMINATE finds the game and checks the offsets before it injects.
+- **One-click offset update.** If a CS2 update moved an offset, the launcher lists the missing ones and fixes them with **UPDATE OFFSETS**. The old file is saved as a backup.
+- **Updated online skins and gloves.**
+- **Night mode for the web UI.** A new dark theme for Armory and Loadout.
+- **3D home scene.** Armory opens on a 3D weapon view with a moving charm.
+- **Cleaner launcher window.** The rounded corners and the border now line up, and the window no longer shows a square tint at the corners.
+- **Fixed tab shadow.** The active tab in the web UI no longer shows a hard dark block under it.
+- **Smaller download.** The old N1ssan Sync app is no longer shipped with the release.
 
 Release archives use the format:
 

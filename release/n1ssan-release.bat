@@ -19,7 +19,10 @@ rem   release\n1ssan-release.bat radar            Rada observation component onl
 rem   release\n1ssan-release.bat injector         injector only
 rem   release\n1ssan-release.bat launcher         launcher only
 rem   release\n1ssan-release.bat bridge           Bridge + web bundle only
-rem   release\n1ssan-release.bat apex             Apex / N1ssan Sync only
+rem
+rem Apex / N1ssan Sync is disabled: the launcher has a built-in offset updater.
+rem Its folder development\n1ssan-apex is kept for reference only and is not
+rem built, verified, or shipped.
 rem
 rem Version scheme: <channel>.Build.v<MAJOR>.<MINOR>.<PATCH>
 rem   e.g. Beta.Build.v1.0.0   Beta.Build.v1.0.1   Release.Build.v2.0.0
@@ -48,14 +51,6 @@ set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 set "MSBUILD="
 if exist "%VSWHERE%" for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -prerelease -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe`) do set "MSBUILD=%%i"
 
-rem Apex is Rust: use the per-user rustup toolchain when it is not on PATH. The
-rem Tauri CLI looks up cargo itself, so the toolchain directory goes on PATH too.
-set "CARGO=cargo"
-if exist "%USERPROFILE%\.cargo\bin\cargo.exe" (
-    set "CARGO=%USERPROFILE%\.cargo\bin\cargo.exe"
-    set "PATH=%USERPROFILE%\.cargo\bin;%PATH%"
-)
-
 rem ---------------------------------------------------------------- dispatch
 if /i "%TARGET%"=="verify" goto verify
 if /i "%TARGET%"=="verify-package" goto verify_package
@@ -64,7 +59,7 @@ if /i "%TARGET%"=="radar" goto build_radar_only
 if /i "%TARGET%"=="injector" goto build_injector_only
 if /i "%TARGET%"=="launcher" goto build_launcher_only
 if /i "%TARGET%"=="bridge" goto build_bridge_only
-if /i "%TARGET%"=="apex" goto build_apex_only
+if /i "%TARGET%"=="apex" goto apex_disabled
 if /i "%TARGET%"=="build" goto build_all
 if not "%TARGET%"=="" goto release_with_version
 goto release_prompt
@@ -149,7 +144,7 @@ if not defined MSBUILD (
     goto failed
 )
 echo.
-echo === 1/5 n1ssan-dll.dll ^(x64 Release^) ===
+echo === 1/4 n1ssan-dll.dll ^(x64 Release^) ===
 "%MSBUILD%" "%ROOT%\development\CS2-n1ssan\n1ssan-dll.sln" /m /nologo /v:minimal /p:Configuration=Release /p:Platform=x64
 if errorlevel 1 goto failed
 if /i "%TARGET%"=="dll" goto done
@@ -168,15 +163,15 @@ if /i "%TARGET%"=="radar" goto done
 
 :build_injector_only
 echo.
-echo === 2/5 n1ssan-injector.exe ^(win-x64^) ===
+echo === 2/4 n1ssan-injector.exe ^(win-x64^) ===
 dotnet publish "%ROOT%\development\n1ssan-injectorv2\n1ssan-injector.csproj" -c Release -r win-x64 --self-contained true -o "%ROOT%\build\injector" -v:minimal
 if errorlevel 1 goto failed
 if /i "%TARGET%"=="injector" goto done
 
 :build_launcher_only
 echo.
-echo === 3/5 n1ssan-launcher.exe ^(win-x64^) ===
-rem Single-file publish: the packaged root must hold only the two executables.
+echo === 3/4 n1ssan-launcher.exe ^(win-x64^) ===
+rem Single-file publish: the packaged root holds only the launcher executable.
 rem AppContext.BaseDirectory is still the folder holding the exe, so the launcher's
 rem dll\, injector\, runtime\ and web\ discovery is unchanged.
 rem Publish into an empty folder: publishing over an existing output makes
@@ -189,7 +184,7 @@ if /i "%TARGET%"=="launcher" goto done
 
 :build_bridge_only
 echo.
-echo === 4/5 Bridge + web bundle ===
+echo === 4/4 Bridge + web bundle ===
 pushd "%ROOT%\development\n1ssan-web-bridge"
 if not exist node_modules (
     call npm install
@@ -199,24 +194,17 @@ call npm run build:production
 if errorlevel 1 goto bridge_failed
 popd
 if /i "%TARGET%"=="bridge" goto done
+goto staging
 
-:build_apex_only
+:apex_disabled
 echo.
-echo === 5/5 Apex ^(N1ssan Sync, Tauri^) ===
-pushd "%ROOT%\development\n1ssan-apex"
-if not exist node_modules (
-    call npm install
-    if errorlevel 1 goto apex_failed
-)
-rem The Tauri CLI, not bare cargo: it marks the build as non-dev so the frontend
-rem is embedded. A plain cargo release build keeps the dev URL and the window
-rem opens on "localhost refused to connect".
-call npm run tauri:build -- --no-bundle
-if errorlevel 1 goto apex_failed
-popd
-if /i "%TARGET%"=="apex" goto done
+echo Apex / N1ssan Sync is disabled. The launcher now checks and updates
+echo offsets itself. The development\n1ssan-apex folder is kept for reference
+echo only and is not part of the release.
+exit /b 1
 
 rem ---------------------------------------------------------------- staging
+:staging
 echo.
 echo === staging %RELEASE% ===
 if exist "%RELEASE%" rmdir /s /q "%RELEASE%"
@@ -231,8 +219,8 @@ rem (n1ssan-gloves / n1ssan-matchdetect / n1ssan-attribdetect) are deliberately 
 rem copy hooking FrameStageNotify duplicates inventory writes and crashes the client when a match starts.
 rem n1ssan-radar.dll is different in kind - it installs no hooks, it only reads - and n1ssan-dll.dll's trigger
 rem resolves it as a sibling path, so it must travel next to the runtime or Rada cannot activate at all.
-rem Apex sits beside the launcher; the dataset it checks and rewrites lives in data\.
-copy /y "%ROOT%\development\n1ssan-apex\src-tauri\target\release\n1ssan-apex.exe" "%RELEASE%\" >nul || goto failed
+rem The launcher's built-in offset updater reads and rewrites this dataset, so
+rem it lives in data\ beside the runtime. Apex is disabled and not shipped.
 copy /y "%ROOT%\development\n1ssan-apex\definitions\offsets.json" "%RELEASE%\data\" >nul || goto failed
 
 copy /y "%ROOT%\development\CS2-n1ssan\x64\Release\n1ssan-dll.dll"  "%RELEASE%\dll\" >nul || goto failed
@@ -282,7 +270,7 @@ echo.
 echo BUILD OK
 echo   Version  : %N1SSAN_VERSION%
 echo   Archive  : %ROOT%\release\n1ssan-%N1SSAN_VERSION%-win64.zip
-echo   Layout   : n1ssan\ [n1ssan-launcher.exe n1ssan-apex.exe assets\ data\ dll\ injector\ runtime\ web\]
+echo   Layout   : n1ssan\ [n1ssan-launcher.exe assets\ data\ dll\ injector\ runtime\ web\]
 echo   Staging  : removed - the archive is the whole release
 exit /b 0
 
@@ -300,7 +288,7 @@ exit /b 0
 rem ---------------------------------------------------------------- verify
 :verify
 echo.
-echo === verify 1/5 native runtime + Rada component ===
+echo === verify 1/4 native runtime + Rada component ===
 if not defined MSBUILD (
     echo Could not find Visual Studio / MSBuild ^(vswhere.exe^).
     goto failed
@@ -311,19 +299,19 @@ if errorlevel 1 goto failed
 if errorlevel 1 goto failed
 
 echo.
-echo === verify 2/5 status harness ===
+echo === verify 2/4 status harness ===
 call "%ROOT%\supporting\n1ssan-status-tests\build.cmd"
 if errorlevel 1 goto failed
 
 echo.
-echo === verify 3/5 launcher + injector ===
+echo === verify 3/4 launcher + injector ===
 dotnet build "%ROOT%\development\n1ssan-launcher\n1ssan-launcher.csproj" -c Release -v:minimal
 if errorlevel 1 goto failed
 dotnet build "%ROOT%\development\n1ssan-injectorv2\n1ssan-injector.csproj" -c Release -v:minimal
 if errorlevel 1 goto failed
 
 echo.
-echo === verify 4/5 Bridge + web ===
+echo === verify 4/4 Bridge + web ===
 pushd "%ROOT%\development\n1ssan-web-bridge"
 if not exist node_modules (
     call npm ci
@@ -337,26 +325,11 @@ call npm run build
 if errorlevel 1 goto bridge_failed
 popd
 
-echo.
-echo === verify 5/5 Apex (Tauri) ===
-pushd "%ROOT%\development\n1ssan-apex"
-if not exist node_modules (
-    call npm install
-    if errorlevel 1 goto apex_failed
-)
-call npm run build
-if errorlevel 1 goto apex_failed
-"%CARGO%" test --manifest-path "src-tauri\Cargo.toml"
-if errorlevel 1 goto apex_failed
-popd
+rem Apex / N1ssan Sync is disabled and is deliberately not verified or shipped.
 
 echo.
 echo VERIFY OK - every build and test passed; nothing was staged.
 exit /b 0
-
-:apex_failed
-popd
-goto failed
 
 :bridge_failed
 popd

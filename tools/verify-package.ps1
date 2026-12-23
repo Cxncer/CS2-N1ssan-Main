@@ -73,7 +73,6 @@ if ($failures -gt 0) { Remove-TemporaryRoot; exit 1 }
 
 $required = @(
     'n1ssan-launcher.exe',
-    'n1ssan-apex.exe',
     'assets\icons\n1ssan-icon-white.png',
     'data\offsets.json',
     'data\manifest.json',
@@ -92,21 +91,22 @@ foreach ($relative in $required) {
     Check "present $relative" (Test-Path (Join-Path $Release $relative))
 }
 
-# The package root holds the two executables and nothing else: every support file
+# The package root holds the launcher and nothing else: every support file
 # lives in its own folder, so the archive is easy to navigate.
-$expectedRootFiles = @('n1ssan-launcher.exe', 'n1ssan-apex.exe')
+$expectedRootFiles = @('n1ssan-launcher.exe')
 $expectedRootFolders = @('assets', 'data', 'dll', 'injector', 'runtime', 'web')
 
 $rootFiles = @(Get-ChildItem $Release -File | Select-Object -ExpandProperty Name)
 $unexpectedFiles = @($rootFiles | Where-Object { $expectedRootFiles -notcontains $_ })
-Check 'package root holds only the two executables' ($unexpectedFiles.Count -eq 0) ($unexpectedFiles -join ', ')
+Check 'package root holds only the launcher executable' ($unexpectedFiles.Count -eq 0) ($unexpectedFiles -join ', ')
 
 $rootFolders = @(Get-ChildItem $Release -Directory | Select-Object -ExpandProperty Name)
 $unexpectedFolders = @($rootFolders | Where-Object { $expectedRootFolders -notcontains $_ })
 Check 'package root holds only known folders' ($unexpectedFolders.Count -eq 0) ($unexpectedFolders -join ', ')
 
-# The offset dataset Apex reads and rewrites must travel with the release and
-# stay parseable: the runtime, Apex, and the build all answer to this file.
+# The offset dataset the launcher's built-in updater reads and rewrites must
+# travel with the release and stay parseable: the runtime and the launcher both
+# answer to this file.
 $datasetPath = Join-Path $Release 'data\offsets.json'
 if (Test-Path $datasetPath) {
     try {
@@ -122,9 +122,9 @@ if (Test-Path $datasetPath) {
         Check 'offsets.json patterns are hexadecimal' ($badPatterns.Count -eq 0) ($badPatterns -join ', ')
 
         # A release may not ship an unverified dataset: every entry must carry the
-        # RVA Apex resolved against the live module, and no entry may be marked
-        # low confidence. Apex refuses to apply low-confidence findings, so a low
-        # value here means the file was edited outside Apex.
+        # resolved RVA, and no entry may be marked low confidence. The built-in
+        # updater refuses to apply low-confidence findings, so a low value here
+        # means the file was edited outside the updater.
         $unresolved = @($dataset.entries | Where-Object { $null -eq $_.rva } | ForEach-Object { $_.name })
         Check 'offsets.json entries all carry a resolved RVA' ($unresolved.Count -eq 0) ($unresolved -join ', ')
         $lowConfidence = @($dataset.entries |
@@ -151,7 +151,7 @@ Check 'dll folder holds only the runtime and known components' ($extraDlls.Count
 $runtimeDll = Join-Path $Release 'dll\n1ssan-dll.dll'
 Check 'the runtime itself is present in dll\' (Test-Path $runtimeDll)
 
-foreach ($relative in @('n1ssan-launcher.exe', 'n1ssan-apex.exe', 'injector\n1ssan-injector.exe', 'dll\n1ssan-dll.dll', 'dll\n1ssan-radar.dll', 'runtime\node.exe')) {
+foreach ($relative in @('n1ssan-launcher.exe', 'injector\n1ssan-injector.exe', 'dll\n1ssan-dll.dll', 'dll\n1ssan-radar.dll', 'runtime\node.exe')) {
     $path = Join-Path $Release $relative
     if (!(Test-Path $path)) { continue }
     $machine = Get-PeMachine $path

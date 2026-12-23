@@ -143,9 +143,12 @@ DOMINATE finds the game, starts the Bridge, and injects the runtime. Before inje
 
 ## <img src="https://api.iconify.design/lucide/package.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Releases
 
-The workspace version is tracked in [`VERSION`](VERSION). The current recorded version is **Beta.Build.v1.0.6**.
+The workspace version is tracked in [`VERSION`](VERSION). The current recorded version is **Beta.Build.v1.0.7**.
 
-What is new in **Beta.Build.v1.0.6**:
+What is new in **Beta.Build.v1.0.7**:
+
+- **Player names from Steam.** If CS2 does not give a player name, Online Players shows the name from Steam instead of the SteamID.
+- **Restart CS2 through Steam.** Restart CS2 starts the game through Steam with `-allow_third_party_software`. The injector runs when the game is ready.
 
 - **Online Players list.** The Armory shows the players in your match and who of them runs n1ssan, under the Extra Features card.
 - **Diagnostics actions.** The Diagnostics panel can re-inject the runtime, restart the Bridge, and restart CS2 with n1ssan.

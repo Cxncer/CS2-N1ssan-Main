@@ -15,7 +15,9 @@ param(
     [switch]$DryRun
 )
 
-$ErrorActionPreference = 'Stop'
+# External commands (gh, git) write normal notices to stderr, so only the
+# explicit checks below decide a failure. Use Continue and inspect $LASTEXITCODE.
+$ErrorActionPreference = 'Continue'
 
 $archive = Join-Path $Root "release\n1ssan-$Version-win64.zip"
 if (!(Test-Path $archive)) {
@@ -87,7 +89,7 @@ if ($DryRun) {
 
 Push-Location $Root
 try {
-    & gh release view $tag *> $null
+    & gh release view $tag *> $null 2>$null
     $exists = ($LASTEXITCODE -eq 0)
 
     if ($exists) {

@@ -8,7 +8,7 @@ rem
 rem Release (no target):
 rem   release\n1ssan-release.bat                     prompt (Enter = same version)
 rem   release\n1ssan-release.bat next                bump the patch of VERSION
-rem   release\n1ssan-release.bat Beta.Build.v1.0.4   unattended (CI)
+rem   release\n1ssan-release.bat Beta.Build.v1.0.5   unattended (CI)
 rem
 rem Build / check targets:
 rem   release\n1ssan-release.bat build            build everything, stage, archive
@@ -19,6 +19,7 @@ rem   release\n1ssan-release.bat radar            Rada observation component onl
 rem   release\n1ssan-release.bat injector         injector only
 rem   release\n1ssan-release.bat launcher         launcher only
 rem   release\n1ssan-release.bat bridge           Bridge + web bundle only
+rem   release\n1ssan-release.bat publish          upload the archive and generated notes to GitHub
 rem
 rem Apex / N1ssan Sync is disabled: the launcher has a built-in offset updater.
 rem Its folder development\n1ssan-apex is kept for reference only and is not
@@ -61,6 +62,7 @@ if /i "%TARGET%"=="launcher" goto build_launcher_only
 if /i "%TARGET%"=="bridge" goto build_bridge_only
 if /i "%TARGET%"=="apex" goto apex_disabled
 if /i "%TARGET%"=="build" goto build_all
+if /i "%TARGET%"=="publish" goto publish_release
 if not "%TARGET%"=="" goto release_with_version
 goto release_prompt
 
@@ -72,13 +74,13 @@ echo ============================================
 echo  n1ssan release
 echo ============================================
 echo  Current version : %CURRENT_VERSION%
-echo  Format          : Beta.Build.v1.0.4
+echo  Format          : Beta.Build.v1.0.5
 echo.
 echo  Enter        = rebuild %CURRENT_VERSION% as it is
 set "NEXT_PATCH="
 for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "if ('%CURRENT_VERSION%' -match '^(.*\.)(\d+)$') { $matches[1] + ([int]$matches[2] + 1) } else { '%CURRENT_VERSION%' }"`) do set "NEXT_PATCH=%%v"
 if defined NEXT_PATCH echo  next         = %NEXT_PATCH%  (bump patch)
-echo  Beta.Build.v1.0.4 = a new build version you type yourself
+echo  Beta.Build.v1.0.5 = a new build version you type yourself
 echo.
 set "NEW_VERSION="
 set /p "NEW_VERSION=New build version: "
@@ -272,6 +274,17 @@ echo   Version  : %N1SSAN_VERSION%
 echo   Archive  : %ROOT%\release\n1ssan-%N1SSAN_VERSION%-win64.zip
 echo   Layout   : n1ssan\ [n1ssan-launcher.exe assets\ data\ dll\ injector\ runtime\ web\]
 echo   Staging  : removed - the archive is the whole release
+echo   Publish  : release\n1ssan-release.bat publish
+exit /b 0
+
+rem ---------------------------------------------------------------- publish
+:publish_release
+set "N1SSAN_VERSION=0.0.0"
+if exist "%ROOT%\VERSION" for /f "usebackq delims=" %%v in ("%ROOT%\VERSION") do set "N1SSAN_VERSION=%%v"
+echo.
+echo === publish %N1SSAN_VERSION% to GitHub ===
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\tools\publish-release.ps1" -Root "%ROOT%" -Version "%N1SSAN_VERSION%"
+if errorlevel 1 goto failed
 exit /b 0
 
 rem ---------------------------------------------------------------- verify-package

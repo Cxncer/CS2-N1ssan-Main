@@ -313,7 +313,7 @@ Standardize development, repository management, build processes, and release wor
 
 ## Operation 07 â€” Apex
 
-**Status: IMPLEMENTED**
+**Status: RETIRED in Beta.Build.v1.0.4** â€” Apex (N1ssan Sync) is disabled. It is not built, verified, or shipped. The launcher now checks and updates offsets itself, and `offsets.json` still travels in the release as the dataset it reads. The `development\n1ssan-apex` folder is kept for reference only; the rest of this section is the historical record of the work done on it.
 
 ### Objective
 

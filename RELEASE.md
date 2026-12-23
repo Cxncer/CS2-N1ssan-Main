@@ -144,8 +144,15 @@ Steps 3–5 require a machine with CS2 and cannot be performed by the build scri
 1. Commit and push every component, then the main repository's submodule pointers.
 2. Run the release build and keep `release/n1ssan-<version>-win64.zip` (its
    `n1ssan/data/manifest.json` travels inside the archive).
-3. Record the release (version, manifest commit set, verification notes) in
-   `Operation Roadmap.md`.
+3. Run `release\n1ssan-release.bat publish`. It uploads the archive to the GitHub
+   release for `VERSION` and generates `release/release-notes-<version>.md`
+   from the commits since the previous version tag. An existing release gets the
+   new archive in place of the old one, and its notes are replaced. Supply a
+   hand-written notes file with `tools/publish-release.ps1 -NotesFile <path>`
+   when the generated list needs editing. Use `-DryRun` to check the paths
+   without uploading.
+4. Record the release (version, manifest commit set, verification notes) in
+   `Operation Roadmap.md`. The build already adds the Release History line.
 
 ## Rollback
 

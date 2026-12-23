@@ -143,18 +143,17 @@ DOMINATE finds the game, starts the Bridge, and injects the runtime. Before inje
 
 ## <img src="https://api.iconify.design/lucide/package.svg?color=%2300ff88" width="18" height="18" alt="" align="absmiddle"> Releases
 
-The workspace version is tracked in [`VERSION`](VERSION). The current recorded version is **Beta.Build.v1.0.4**.
+The workspace version is tracked in [`VERSION`](VERSION). The current recorded version is **Beta.Build.v1.0.5**.
 
-What is new in **Beta.Build.v1.0.4**:
+What is new in **Beta.Build.v1.0.5**:
 
-- **Offsets are checked in the launcher.** No extra app is needed. DOMINATE finds the game and checks the offsets before it injects.
-- **One-click offset update.** If a CS2 update moved an offset, the launcher lists the missing ones and fixes them with **UPDATE OFFSETS**. The old file is saved as a backup.
-- **Updated online skins and gloves.**
-- **Night mode for the web UI.** A new dark theme for Armory and Loadout.
-- **3D home scene.** Armory opens on a 3D weapon view with a moving charm.
-- **Cleaner launcher window.** The rounded corners and the border now line up, and the window no longer shows a square tint at the corners.
-- **Fixed tab shadow.** The active tab in the web UI no longer shows a hard dark block under it.
-- **Smaller download.** The old N1ssan Sync app is no longer shipped with the release.
+- **Online Players list.** The Armory shows the players in your match and who of them runs n1ssan, under the Extra Features card.
+- **Diagnostics actions.** The Diagnostics panel can re-inject the runtime, restart the Bridge, and restart CS2 with n1ssan.
+- **Smaller notification popup.** The update and apply notice is a small toast again, not a full-height box.
+- **Tighter Extra Features card.** The card now fits its switches with less empty space.
+- **Clearer updates.** The launcher uses one full-archive update path; the unused delta path is gone.
+- **Shared UI states.** Loading, empty, error, disabled, and success states look the same across the web UI.
+- **One-command publish.** The release tool uploads the archive and writes release notes from the new commits.
 
 Release archives use the format:
 

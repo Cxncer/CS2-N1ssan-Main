@@ -60,6 +60,7 @@ release/
     web/dist/assets/
   n1ssan-<version>-win64.zip      the same folder, compressed
   n1ssan-delta-from-<old>-to-<new>.zip   changed files from an older archive
+  n1ssan-build.json               build marker: version and build number
 ```
 
 Each build also writes one delta archive for every previous release archive still in
@@ -151,8 +152,9 @@ Steps 3–5 require a machine with CS2 and cannot be performed by the build scri
 1. Commit and push every component, then the main repository's submodule pointers.
 2. Run the release build and keep `release/n1ssan-<version>-win64.zip` (its
    `n1ssan/data/manifest.json` travels inside the archive).
-3. Run `release\n1ssan-release.bat publish`. It uploads the archive and its
-   matching delta archives to the GitHub release for `VERSION` and generates
+3. Run `release\n1ssan-release.bat publish`. It uploads the archive, its
+   matching delta archives, and `n1ssan-build.json` to the GitHub release for
+   `VERSION` and generates
    `release/release-notes-<version>.md` from the commits since the previous
    version tag. An existing release gets the new archives in place of the old
    ones, stale archives are removed, and its notes are replaced. Supply a

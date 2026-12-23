@@ -110,6 +110,28 @@ if (!(Test-Path $archiveDirectory)) { New-Item -ItemType Directory -Path $archiv
 
 $archive = Join-Path $archiveDirectory "n1ssan-$Version-win64.zip"
 
+# ---------------------------------------------------------------- build marker
+# A rebuilt release keeps the version number, so version-only comparison cannot
+# see it. The launcher reads this marker from the release and offers the update
+# when the published build number is larger than the one it was built with.
+$launcherVersionFile = Join-Path $Root 'development\n1ssan-launcher\LauncherVersion.cs'
+$buildNumber = 0
+if (Test-Path $launcherVersionFile) {
+    $launcherSource = Get-Content -Path $launcherVersionFile -Raw
+    if ($launcherSource -match 'public\s+const\s+int\s+Build\s*=\s*(\d+)') {
+        $buildNumber = [int]$matches[1]
+    }
+}
+$markerPath = Join-Path $archiveDirectory 'n1ssan-build.json'
+$marker = [ordered]@{
+    product    = 'n1ssan'
+    version    = $Version
+    build      = $buildNumber
+    builtAtUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+} | ConvertTo-Json -Depth 4
+Set-Content -Path $markerPath -Value $marker -Encoding UTF8
+Write-Host "Marker:   $markerPath (build $buildNumber)"
+
 # ---------------------------------------------------------------- release note
 # One line per version in "Operation Roadmap.md", so the built artifact and the
 # roadmap can never disagree about what shipped. Re-releasing a version replaces

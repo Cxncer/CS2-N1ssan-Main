@@ -37,6 +37,8 @@ $tag = 'v' + $tagMatch.Groups[1].Value
 $releaseDirectory = Join-Path $Root 'release'
 $uploadFiles = New-Object System.Collections.Generic.List[string]
 $uploadFiles.Add($archive)
+$markerFile = Join-Path $releaseDirectory 'n1ssan-build.json'
+if (Test-Path $markerFile) { $uploadFiles.Add($markerFile) }
 $deltaArchives = @(Get-ChildItem -Path $releaseDirectory -Filter "n1ssan-delta-from-*-to-$tag.zip" -File -ErrorAction SilentlyContinue | Sort-Object Name)
 foreach ($delta in $deltaArchives) { $uploadFiles.Add($delta.FullName) }
 $uploadNames = @($uploadFiles | ForEach-Object { Split-Path -Leaf $_ })
@@ -93,6 +95,7 @@ else {
 Write-Host "Version:  $Version"
 Write-Host "Tag:      $tag"
 Write-Host "Archive:  $archive"
+Write-Host "Marker:   $markerFile"
 foreach ($delta in $deltaArchives) {
     Write-Host "Delta:    $($delta.FullName)"
 }

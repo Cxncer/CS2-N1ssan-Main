@@ -146,6 +146,137 @@ if (Test-Path $roadmap) {
 
 if ($SkipArchive) { return }
 
+# ---------------------------------------------------------------- delta bundles
+# Incremental updates: one delta archive per previous release archive still
+# present in release\, containing only the files that changed plus a delta.json
+# with the removed paths. The launcher downloads the matching delta when its
+# installed version is fromVersion, otherwise it falls back to the full archive.
+# Launchers older than v1.0.4 cannot read a delta bundle, so those archives are skipped.
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+function Get-ShortTag([string]$VersionText) {
+    if ($VersionText -match '(\d+\.\d+\.\d+)') { return 'v' + $matches[1] }
+    return $VersionText
+}
+
+function Get-VersionFromTag([string]$Tag) {
+    if ($Tag -match '(\d+)\.(\d+)\.(\d+)') {
+        return [version]("{0}.{1}.{2}" -f $matches[1], $matches[2], $matches[3])
+    }
+    return [version]'0.0.0'
+}
+
+function Get-FileHashHex([string]$Path) {
+    $stream = [System.IO.File]::OpenRead($Path)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = $sha.ComputeHash($stream)
+        return ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+    }
+    finally {
+        $sha.Dispose()
+        $stream.Dispose()
+    }
+}
+
+function Get-FileHashMap([string]$RootDirectory) {
+    $map = @{}
+    foreach ($file in Get-ChildItem -Path $RootDirectory -Recurse -File) {
+        $relative = $file.FullName.Substring($RootDirectory.Length).TrimStart('\', '/').Replace('\', '/')
+        $map[$relative] = Get-FileHashHex $file.FullName
+    }
+    return $map
+}
+
+function Get-ZipHashMap([string]$ZipPath) {
+    $map = @{}
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        foreach ($entry in $zip.Entries) {
+            $name = $entry.FullName.Replace('\', '/')
+            if ($name.EndsWith('/')) { continue }
+            if ($name.StartsWith('n1ssan/')) { $name = $name.Substring(7) }
+            $stream = $entry.Open()
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $bytes = $sha.ComputeHash($stream)
+                $map[$name] = ([BitConverter]::ToString($bytes) -replace '-', '').ToLowerInvariant()
+            }
+            finally {
+                $sha.Dispose()
+                $stream.Dispose()
+            }
+        }
+    }
+    finally {
+        $zip.Dispose()
+    }
+    return $map
+}
+
+$newShort = Get-ShortTag $Version
+$newMap = Get-FileHashMap $Release
+
+$previousArchives = @()
+if (Test-Path $archiveDirectory) {
+    $previousArchives = @(Get-ChildItem -Path $archiveDirectory -Filter 'n1ssan-*-win64.zip' -File)
+}
+
+foreach ($oldArchive in $previousArchives) {
+    if ($oldArchive.Name -notmatch '^n1ssan-(.+)-win64\.zip$') { continue }
+    $oldShort = Get-ShortTag $matches[1]
+    if ($oldShort -eq $newShort) { continue }
+    if ((Get-VersionFromTag $oldShort) -lt [version]'1.0.4') { continue }
+
+    $oldMap = Get-ZipHashMap $oldArchive.FullName
+    $changed = New-Object System.Collections.Generic.List[string]
+    $removed = New-Object System.Collections.Generic.List[string]
+
+    foreach ($relative in ($newMap.Keys | Sort-Object)) {
+        if (!$oldMap.ContainsKey($relative) -or $oldMap[$relative] -ne $newMap[$relative]) {
+            $changed.Add($relative)
+        }
+    }
+    foreach ($relative in ($oldMap.Keys | Sort-Object)) {
+        if (!$newMap.ContainsKey($relative)) { $removed.Add($relative) }
+    }
+
+    $deltaPath = Join-Path $archiveDirectory "n1ssan-delta-from-$oldShort-to-$newShort.zip"
+    if (Test-Path $deltaPath) { Remove-Item $deltaPath -Force }
+
+    $deltaZip = [System.IO.Compression.ZipFile]::Open($deltaPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($relative in $changed) {
+            $sourcePath = Join-Path $Release ($relative.Replace('/', '\'))
+            $entry = $deltaZip.CreateEntry($relative, [System.IO.Compression.CompressionLevel]::Optimal)
+            $target = $entry.Open()
+            $source = [System.IO.File]::OpenRead($sourcePath)
+            try { $source.CopyTo($target) }
+            finally {
+                $source.Dispose()
+                $target.Dispose()
+            }
+        }
+
+        $deltaDocument = [ordered]@{
+            fromVersion = $oldShort
+            toVersion   = $newShort
+            removed     = @($removed)
+        } | ConvertTo-Json -Depth 4
+        $deltaEntry = $deltaZip.CreateEntry('delta.json', [System.IO.Compression.CompressionLevel]::Optimal)
+        $writer = New-Object System.IO.StreamWriter($deltaEntry.Open(), (New-Object System.Text.UTF8Encoding($false)))
+        try { $writer.Write($deltaDocument) }
+        finally { $writer.Dispose() }
+    }
+    finally {
+        $deltaZip.Dispose()
+    }
+
+    $deltaSize = [math]::Round((Get-Item $deltaPath).Length / 1MB, 2)
+    Write-Host "Delta:    $deltaPath ($deltaSize MB, $($changed.Count) changed, $($removed.Count) removed)"
+}
+
 if (Test-Path $archive) { Remove-Item $archive -Force }
 
 # Compress the folder itself so the archive unpacks into a single `n1ssan\`

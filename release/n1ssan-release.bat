@@ -74,13 +74,13 @@ echo ============================================
 echo  n1ssan release
 echo ============================================
 echo  Current version : %CURRENT_VERSION%
-echo  Format          : Beta.Build.v1.0.5
+echo  Format          : Beta.Build.v1.0.6
 echo.
 echo  Enter        = rebuild %CURRENT_VERSION% as it is
 set "NEXT_PATCH="
 for /f "usebackq delims=" %%v in (`powershell -NoProfile -Command "if ('%CURRENT_VERSION%' -match '^(.*\.)(\d+)$') { $matches[1] + ([int]$matches[2] + 1) } else { '%CURRENT_VERSION%' }"`) do set "NEXT_PATCH=%%v"
 if defined NEXT_PATCH echo  next         = %NEXT_PATCH%  (bump patch)
-echo  Beta.Build.v1.0.5 = a new build version you type yourself
+echo  Beta.Build.v1.0.6 = a new build version you type yourself
 echo.
 set "NEW_VERSION="
 set /p "NEW_VERSION=New build version: "

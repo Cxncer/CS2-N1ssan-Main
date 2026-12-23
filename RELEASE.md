@@ -59,7 +59,14 @@ release/
     web/dist/obsidian.html
     web/dist/assets/
   n1ssan-<version>-win64.zip      the same folder, compressed
+  n1ssan-delta-from-<old>-to-<new>.zip   changed files from an older archive
 ```
+
+Each build also writes one delta archive for every previous release archive still in
+`release/` whose launcher can read deltas (v1.0.4 and newer). A delta holds only the
+files that changed plus a `delta.json` list of removed paths. The launcher downloads
+the delta that matches its installed version and falls back to the full archive when
+no match exists.
 
 Only the launcher executable sits at the package root — everything it needs is in a
 folder — and `verify-package` fails the build if a stray file appears there. The
@@ -144,10 +151,11 @@ Steps 3–5 require a machine with CS2 and cannot be performed by the build scri
 1. Commit and push every component, then the main repository's submodule pointers.
 2. Run the release build and keep `release/n1ssan-<version>-win64.zip` (its
    `n1ssan/data/manifest.json` travels inside the archive).
-3. Run `release\n1ssan-release.bat publish`. It uploads the archive to the GitHub
-   release for `VERSION` and generates `release/release-notes-<version>.md`
-   from the commits since the previous version tag. An existing release gets the
-   new archive in place of the old one, and its notes are replaced. Supply a
+3. Run `release\n1ssan-release.bat publish`. It uploads the archive and its
+   matching delta archives to the GitHub release for `VERSION` and generates
+   `release/release-notes-<version>.md` from the commits since the previous
+   version tag. An existing release gets the new archives in place of the old
+   ones, stale archives are removed, and its notes are replaced. Supply a
    hand-written notes file with `tools/publish-release.ps1 -NotesFile <path>`
    when the generated list needs editing. Use `-DryRun` to check the paths
    without uploading.

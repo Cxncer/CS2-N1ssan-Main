@@ -147,6 +147,7 @@ The workspace version is tracked in [`VERSION`](VERSION). The current recorded v
 
 What is new in **Beta.Build.v1.0.5**:
 
+- **Main-menu crash fix.** Custom item names are written only to the item view, and stale glove records are dropped safely when a match ends.
 - **Build marker.** A rebuild published under the same version carries a build marker, so the launcher detects the newer build and offers the update.
 - **Player names from Steam.** If CS2 does not give a player name, Online Players shows the name from Steam instead of the SteamID.
 - **Restart CS2 through Steam.** Restart CS2 starts the game through Steam with `-allow_third_party_software`. The injector runs when the game is ready.
